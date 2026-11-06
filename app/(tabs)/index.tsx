@@ -1,65 +1,86 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { mockModules, mockUser } from "@/features/trail/mock";
-import { ModuleBlock } from "@/features/trail/module-block";
+import { Logo } from "@/components/logo";
+import { modules } from "@/content";
+import { levelFromXp, levelTitle } from "@/features/gamification/level";
+import { visibleStreak } from "@/features/gamification/streak";
+import { buildTrail } from "@/features/trail/build-trail";
+import { ModuleCard } from "@/features/trail/module-card";
+import { useProgressStore } from "@/store/progress-store";
+import { colors } from "@/theme/colors";
 
 export default function TrilhaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const handleStartLesson = (lessonId: string) => {
-    router.push(`/licao/${lessonId}`);
-  };
+  const displayName = useProgressStore((s) => s.displayName);
+  const xp = useProgressStore((s) => s.xp);
+  const streakCount = useProgressStore((s) => s.streak);
+  const lastActivityDate = useProgressStore((s) => s.lastActivityDate);
+  const lessonScores = useProgressStore((s) => s.lessonScores);
+
+  const level = levelFromXp(xp);
+  const streak = visibleStreak(streakCount, lastActivityDate);
+  const trail = buildTrail(modules, lessonScores);
+
+  const openLesson = (lessonId: string) => router.push(`/licao/${lessonId}`);
 
   return (
     <View className="flex-1 bg-page" style={{ paddingTop: insets.top }}>
-      {/* Topo: saudação + ofensiva + XP */}
-      <View className="flex-row items-center border-b border-line px-5 pb-4 pt-2">
-        <Text className="flex-1 font-lexend-bold text-2xl text-ink">
-          Olá, {mockUser.name}
-        </Text>
-
-        <View
-          className="mr-2 flex-row items-center rounded-full bg-white px-3 py-1.5"
-          accessible
-          accessibilityLabel={`Ofensiva de ${mockUser.streak} dias`}
-        >
-          <Ionicons name="flame" size={18} color="#F26B1D" />
-          <Text className="ml-1 font-lexend-semi text-sm text-ink">
-            {mockUser.streak}
-          </Text>
-        </View>
-
-        <View
-          className="flex-row items-center rounded-full bg-white px-3 py-1.5"
-          accessible
-          accessibilityLabel={`${mockUser.xp} pontos de experiência`}
-        >
-          <Ionicons name="star" size={16} color="#E8922E" />
-          <Text className="ml-1 font-lexend-semi text-sm text-ink">
-            {mockUser.xp} XP
-          </Text>
-        </View>
-      </View>
-
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-5 pb-10 pt-6"
+        contentContainerClassName="px-5 pb-10 pt-3"
         showsVerticalScrollIndicator={false}
       >
-        <Text className="mb-5 font-lexend text-base text-ink-soft">
-          Exemplo de tela - Dados mockados.
+        {/* Logo + avatar */}
+        <View className="flex-row items-center justify-between">
+          <Logo />
+          <Pressable
+            onPress={() => router.push("/perfil")}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir perfil"
+            className="h-10 w-10 items-center justify-center rounded-xl bg-ink active:opacity-80"
+          >
+            <Text className="font-lexend-bold text-base text-white">
+              {displayName.charAt(0).toUpperCase()}
+            </Text>
+          </Pressable>
+        </View>
+
+        {/* Nível + ofensiva */}
+        <View className="mt-5 flex-row items-center justify-between">
+          <View className="rounded-full bg-brand-soft px-3 py-1">
+            <Text className="font-lexend-semi text-xs text-ink">
+              Nível {level} · {levelTitle(level)}
+            </Text>
+          </View>
+          <View
+            className="flex-row items-center"
+            accessible
+            accessibilityLabel={`${streak} dias de ofensiva`}
+          >
+            <Ionicons name="flame-outline" size={16} color={colors.ink} />
+            <Text className="ml-1 font-lexend-semi text-xs text-ink">
+              {streak} {streak === 1 ? "dia" : "dias"} de ofensiva
+            </Text>
+          </View>
+        </View>
+
+        <Text className="mt-5 font-lexend-bold text-3xl text-ink">
+          Sua trilha, {displayName}
+        </Text>
+        <Text className="mb-5 mt-1 font-lexend text-sm text-ink-soft">
+          Um novo passo no código a cada dia.
         </Text>
 
-        {mockModules.map((module, index) => (
-          <ModuleBlock
+        {trail.map((module) => (
+          <ModuleCard
             key={module.id}
             module={module}
-            previousTitle={mockModules[index - 1]?.title}
-            onStartLesson={handleStartLesson}
+            onOpenLesson={openLesson}
           />
         ))}
       </ScrollView>
