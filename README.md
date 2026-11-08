@@ -1,6 +1,6 @@
 # Jogo Educativo de Lógica de Programação
 
-Aplicativo móvel gamificado para ensinar lógica de programação a iniciantes, usando microlearning: lições curtas, exercícios práticos com feedback imediato, XP, ofensiva diária e ranking.
+Aplicativo móvel gamificado para ensinar lógica de programação a iniciantes, usando microlearning: lições curtas, exercícios práticos com feedback imediato, XP, níveis e ofensiva diária.
 
 Projeto acadêmico.
 
@@ -27,11 +27,27 @@ O primeiro contato com lógica de programação costuma ter altas taxas de repro
 | Trilha de módulos com bloqueio e desbloqueio                                    | MUST       |
 | Exercícios: múltipla escolha, preenchimento de lacuna e drag-and-drop de blocos | MUST       |
 | Feedback imediato com explicação após cada resposta                             | MUST       |
-| XP e ofensiva (streak)                                                          | MUST       |
+| XP, níveis e ofensiva (streak)                                                  | MUST       |
 
-Módulos iniciais: Variáveis, Condicionais e Laços de Repetição.
+Linguagem ensinada: JavaScript (`const`, `let`, `console.log`).
 
-Fora do escopo do MVP: painel administrativo, multiplayer, compras no app e execução de código real.
+Módulos do MVP (9 lições, 45 exercícios):
+
+1. **Primeiros passos:** Olá, mundo! · Seu primeiro código · Comentários e organização · Lendo código
+2. **Variáveis e tipos de dados:** O que são variáveis? · Tipos de dados · const ou let? · Operadores básicos · Juntando textos
+
+Fora do escopo do MVP: ranking, painel administrativo, multiplayer, compras no app e execução de código real.
+
+### Regras de gamificação
+
+| Regra                | Valor                                                                    |
+| -------------------- | ------------------------------------------------------------------------ |
+| XP no primeiro acerto | múltipla escolha 10, lacuna 15, drag-and-drop 20                        |
+| XP de reforço        | 2 por exercício já acertado antes                                        |
+| Níveis               | cada nível exige 100 XP a mais: Nível 2 = 100, Nível 3 = 300, Nível 4 = 600 |
+| Desbloqueio          | próximo módulo libera com todas as lições feitas e média de 70% de acerto |
+| Lição                | 5 questões: reconhecer (ME) → completar (lacuna) → montar (D&D)          |
+| Ofensiva             | +1 por dia com lição concluída; zera se pular um dia                     |
 
 ## Stack
 
@@ -80,20 +96,21 @@ logica-app/
 │   ├── (tabs)/
 │   │   ├── _layout.tsx
 │   │   ├── index.tsx           # trilha
-│   │   ├── ranking.tsx
 │   │   └── perfil.tsx
 │   ├── licao/[id].tsx          # player de lição
 │   ├── resultado/[id].tsx      # resultado da lição
 │   └── _layout.tsx             # layout raiz, providers, import do global.css
 ├── src/
-│   ├── components/             # componentes genéricos (Button, Card, ProgressBar)
+│   ├── components/             # componentes genéricos (Logo, PrimaryButton, ProgressBar, CodeBlock)
+│   ├── content/                # conteúdo didático: tipos, modulo-1.ts, modulo-2.ts
 │   ├── features/
-│   │   ├── exercises/          # MultipleChoice, FillBlank, DragBlocks + validadores
-│   │   ├── trail/              # trilha e módulos
-│   │   └── gamification/       # XP, ofensiva, ranking
+│   │   ├── exercises/          # MultipleChoice, FillBlank, DragBlocks + correção
+│   │   ├── trail/              # montagem da trilha e regras de desbloqueio
+│   │   └── gamification/       # XP, níveis e ofensiva
 │   ├── lib/supabase.ts         # cliente Supabase
 │   ├── hooks/
-│   ├── store/                  # stores Zustand
+│   ├── store/                  # progresso do aluno (Zustand + AsyncStorage)
+│   ├── theme/colors.ts         # cores para ícones (espelho do tailwind.config.js)
 │   └── types/
 ├── supabase/
 │   ├── migrations/             # schema do banco versionado

@@ -1,29 +1,29 @@
-export type ModuleKind = "variavel" | "condicional" | "laco";
+// Modelos de exibição da Trilha.
+// São montados em tempo de execução juntando o conteúdo (src/content)
+// com o progresso do aluno (src/store). Nada aqui é salvo.
 
 export type LessonStatus = "done" | "current" | "locked";
 
-export interface Lesson {
+export type ModuleStatus = "done" | "in_progress" | "locked";
+
+export interface TrailLesson {
   id: string;
   title: string;
+  estimatedMinutes: number;
   status: LessonStatus;
-  /** Melhor percentual de acerto, só existe em lições concluídas */
+  /** Melhor percentual de acerto, só existe em lições feitas */
   score?: number;
 }
 
-export interface Module {
+export interface TrailModule {
   id: string;
-  kind: ModuleKind;
+  order: number;
   title: string;
-  /** Palavra-chave em pseudocódigo que abre o bloco (ex.: "se") */
-  openKeyword: string;
-  /** Palavra-chave que fecha o bloco (ex.: "fimse") */
-  closeKeyword: string;
-  unlocked: boolean;
-  lessons: Lesson[];
-}
-
-export interface UserSummary {
-  name: string;
-  xp: number;
-  streak: number;
+  status: ModuleStatus;
+  doneCount: number;
+  /** Média de acerto das lições feitas, ou null se nenhuma foi feita */
+  average: number | null;
+  /** Título do módulo anterior, usado na mensagem de bloqueio */
+  previousTitle?: string;
+  lessons: TrailLesson[];
 }
