@@ -1,0 +1,104 @@
+import { Image } from "expo-image";
+import { Link, router } from "expo-router";
+import { useState } from "react";
+import { Alert, Text, View } from "react-native";
+
+import { AuthButton, GoogleAccess } from "@/features/auth/buttons";
+import { AuthScreen } from "@/features/auth/screen";
+import { TextField } from "@/features/auth/text-field";
+
+const sparkles = require("@/../assets/images/auth/badge-sparkles.svg");
+const cardShadow = { boxShadow: "0px 6px 24px 0px rgba(1,17,74,0.08)" } as const;
+
+export default function CadastroScreen() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string>();
+
+  const submit = () => {
+    if (!name.trim() || !email.includes("@")) {
+      setError("Preencha seu nome e um e-mail válido.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("A senha precisa ter pelo menos 8 caracteres.");
+      return;
+    }
+    setError(undefined);
+    // TODO: criar a conta com o Supabase quando src/lib/supabase.ts estiver pronto.
+    router.replace("/");
+  };
+
+  return (
+    <AuthScreen back>
+      <View className="w-full items-center gap-[10px]">
+        <View className="flex-row items-center gap-[6px] rounded-full bg-brand-soft px-3 py-[6px]">
+          <Image source={sparkles} style={{ width: 14, height: 14 }} contentFit="contain" />
+          <Text className="font-lexend-semi text-xs text-ink">
+            Pequenos passos. Grandes conquistas.
+          </Text>
+        </View>
+        <Text className="text-center font-lexend-bold text-[28px] text-ink">
+          Comece sua jornada!
+        </Text>
+        <Text className="text-center font-lexend text-sm text-ink-soft">
+          Crie sua conta grátis e aprenda a programar, uma conquista por vez.
+        </Text>
+      </View>
+
+      <View className="w-full gap-4 rounded-3xl bg-white p-5" style={cardShadow}>
+        <View className="gap-3">
+          <TextField
+            label="Nome"
+            icon="user"
+            placeholder="Como podemos te chamar?"
+            value={name}
+            onChangeText={setName}
+            autoComplete="name"
+            textContentType="name"
+          />
+          <TextField
+            label="E-mail"
+            icon="mail"
+            placeholder="Seu e-mail"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            textContentType="emailAddress"
+          />
+          <View className="gap-[6px]">
+            <TextField
+              label="Senha"
+              icon="lock"
+              password
+              placeholder="Crie uma senha"
+              value={password}
+              onChangeText={setPassword}
+              autoComplete="new-password"
+              textContentType="newPassword"
+              error={error}
+            />
+            <Text className="font-lexend text-xs text-ink-soft">Use pelo menos 8 caracteres.</Text>
+          </View>
+        </View>
+        <Text className="font-lexend text-xs leading-[18px] text-ink-soft">
+          Ao criar sua conta, você concorda com nossos{" "}
+          <Text className="font-lexend-bold text-ink underline">Termos de Uso</Text> e{" "}
+          <Text className="font-lexend-bold text-ink underline">Política de Privacidade.</Text>
+        </Text>
+        <AuthButton label="Criar minha conta" onPress={submit} />
+        <GoogleAccess onPress={() => Alert.alert("Em breve", "Cadastro com Google ainda não está disponível.")} />
+      </View>
+
+      <Text className="text-center font-lexend text-sm text-ink">
+        Já tem uma conta?{" "}
+        <Link href="/login" className="font-lexend-bold text-brand">
+          Entrar
+        </Link>
+      </Text>
+    </AuthScreen>
+  );
+}
