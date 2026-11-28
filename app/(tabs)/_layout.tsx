@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 
 import { TabBar } from "@/components/tab-bar";
+import { colors } from "@/theme/colors";
 
 export default function TabsLayout() {
   return (
@@ -13,8 +14,8 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: "Trilha",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map-outline" size={size} color={color} />
+          tabBarIcon: ({ size }) => (
+            <Ionicons name="map-outline" size={size} color={colors.ink} />
           ),
         }}
       />
@@ -22,8 +23,8 @@ export default function TabsLayout() {
         name="perfil"
         options={{
           title: "Perfil",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person-outline" size={size} color={color} />
+          tabBarIcon: ({ size }) => (
+            <Ionicons name="person-outline" size={size} color={colors.ink} />
           ),
         }}
       />

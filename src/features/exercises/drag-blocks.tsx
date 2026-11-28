@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRef, useState } from "react";
+import { ComponentRef, useRef, useState } from "react";
 import { Text, View } from "react-native";
 
 import { DragBlocksExercise } from "@/content";
@@ -56,7 +56,8 @@ export function DragBlocks({
   const [dragSource, setDragSource] = useState<BlockSource | null>(null);
   const [hoverSlot, setHoverSlot] = useState<number | null>(null);
 
-  const slotRefs = useRef<(View | null)[]>([]);
+  // No RN 0.88 o tipo da referência é a instância do elemento, não o componente
+  const slotRefs = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const slotRects = useRef<(Rect | null)[]>([]);
 
   const placedCount = slots.filter((s) => s !== null).length;

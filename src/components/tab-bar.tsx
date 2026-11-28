@@ -1,7 +1,6 @@
 import { Tabs } from "expo-router";
 import { ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors } from "@/theme/colors";
 
@@ -13,9 +12,13 @@ type TabBarProps = Parameters<
  * Barra de abas do Figma: fundo branco, abas lado a lado com ícone e rótulo,
  * e a aba ativa destacada em ciano suave com cantos arredondados.
  */
-export function TabBar({ state, descriptors, navigation }: TabBarProps) {
-  const insets = useSafeAreaInsets();
-
+export function TabBar({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  insets,
+}: TabBarProps) {
   return (
     <View
       className="flex-row gap-2 bg-white px-6 pt-3"
@@ -28,13 +31,14 @@ export function TabBar({ state, descriptors, navigation }: TabBarProps) {
         const label = options.title ?? route.name;
 
         const onPress = () => {
-          const event = navigation.emit({
+          // Mesmo fluxo da barra padrão do expo-router 58
+          const event = emitter.emit({
             type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
           if (!focused && !event.defaultPrevented) {
-            navigation.navigate(route.name, route.params);
+            navigateToTab(route.key);
           }
         };
 
