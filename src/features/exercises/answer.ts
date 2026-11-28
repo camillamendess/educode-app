@@ -151,3 +151,43 @@ export function shuffledIndices(
   } while (!allowSameOrder && order.every((v, i) => v === i));
   return order;
 }
+
+/** Código com as lacunas trocadas pelas peças (as vazias ficam como ___) */
+function fillCode(code: string, pieces: (string | null)[]): string {
+  let i = 0;
+  return code.replace(/___/g, () => pieces[i++] ?? BLANK);
+}
+
+/** Resposta do aluno em texto, para a revisão */
+export function answerToText(exercise: Exercise, answer: Answer): string {
+  if (exercise.type === "multiple_choice" && answer.type === "multiple_choice") {
+    return answer.choice === null ? "" : exercise.options[answer.choice];
+  }
+  if (exercise.type === "fill_blank" && answer.type === "fill_blank") {
+    return fillCode(
+      exercise.code,
+      answer.filled.map((f) => (f === null ? null : exercise.options[f])),
+    );
+  }
+  if (exercise.type === "drag_blocks" && answer.type === "drag_blocks") {
+    return answer.slots
+      .map((s) => (s === null ? "" : exercise.blocks[s]))
+      .join("\n");
+  }
+  return "";
+}
+
+/** Resposta certa em texto, para a revisão */
+export function correctAnswerToText(exercise: Exercise): string {
+  switch (exercise.type) {
+    case "multiple_choice":
+      return exercise.options[exercise.answer];
+    case "fill_blank":
+      return fillCode(
+        exercise.code,
+        exercise.answers.map((i) => exercise.options[i]),
+      );
+    case "drag_blocks":
+      return exercise.blocks.join("\n");
+  }
+}

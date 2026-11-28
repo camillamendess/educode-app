@@ -1,15 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Alert, Platform, ScrollView, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { PrimaryButton } from "@/components/primary-button";
+import { Logo } from "@/components/logo";
 import { ProgressBar } from "@/components/progress-bar";
+import { modules } from "@/content";
 import { levelProgress, levelTitle } from "@/features/gamification/level";
-import { visibleStreak } from "@/features/gamification/streak";
+import { toDateKey, visibleStreak } from "@/features/gamification/streak";
+import { buildTrail } from "@/features/trail/build-trail";
 import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
 export default function PerfilScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   const displayName = useProgressStore((s) => s.displayName);
@@ -17,14 +21,19 @@ export default function PerfilScreen() {
   const streakCount = useProgressStore((s) => s.streak);
   const lastActivityDate = useProgressStore((s) => s.lastActivityDate);
   const lessonScores = useProgressStore((s) => s.lessonScores);
-  const completedExercises = useProgressStore(
-    (s) => s.completedExerciseIds.length,
-  );
   const resetProgress = useProgressStore((s) => s.resetProgress);
 
   const progress = levelProgress(xp);
   const streak = visibleStreak(streakCount, lastActivityDate);
-  const lessonsDone = Object.keys(lessonScores).length;
+  const practicedToday = lastActivityDate === toDateKey(new Date());
+
+  const trail = buildTrail(modules, lessonScores);
+  const doneModules = trail.filter((m) => m.status === "done");
+  const currentModule = trail.find((m) => m.status === "in_progress");
+
+  let streakMessage = "Faça uma lição hoje para começar uma ofensiva.";
+  if (practicedToday) streakMessage = "Mantida! Você já praticou hoje.";
+  else if (streak > 0) streakMessage = "Pratique hoje para manter a ofensiva.";
 
   const confirmReset = () => {
     const message = "Isso apaga XP, ofensiva e lições feitas neste aparelho.";
@@ -41,81 +50,150 @@ export default function PerfilScreen() {
   return (
     <ScrollView
       className="flex-1 bg-page"
-      contentContainerClassName="px-5 pb-10"
-      contentContainerStyle={{ paddingTop: insets.top + 16 }}
+      contentContainerClassName="gap-5 px-6 pb-6 pt-2"
+      contentContainerStyle={{ paddingTop: insets.top + 8 }}
+      showsVerticalScrollIndicator={false}
     >
-      <View className="items-center">
-        <View className="h-20 w-20 items-center justify-center rounded-3xl bg-ink">
-          <Text className="font-lexend-bold text-3xl text-white">
+      {/* Cabeçalho */}
+      <View className="flex-row items-center justify-between">
+        <Logo />
+        <Text className="font-lexend-semi text-[13px] text-ink-soft">
+          Meu perfil
+        </Text>
+      </View>
+
+      {/* Identidade */}
+      <View className="flex-row items-center gap-3.5">
+        <View className="h-16 w-16 items-center justify-center rounded-3xl bg-ink">
+          <Text className="font-lexend-bold text-[28px] text-white">
             {displayName.charAt(0).toUpperCase()}
           </Text>
         </View>
-        <Text className="mt-3 font-lexend-bold text-2xl text-ink">
-          {displayName}
-        </Text>
-        <View className="mt-2 rounded-full bg-brand-soft px-3 py-1">
-          <Text className="font-lexend-semi text-xs text-ink">
-            Nível {progress.level} · {levelTitle(progress.level)}
+        <View className="flex-1 gap-0.5">
+          <Text
+            className="font-lexend-bold text-[28px] leading-[34px] text-ink"
+            accessibilityRole="header"
+          >
+            {displayName}
+          </Text>
+          <Text className="font-lexend text-sm text-ink-soft">
+            Cada passo no código conta.
           </Text>
         </View>
       </View>
 
-      {/* Progresso de nível */}
-      <View className="mt-6 rounded-2xl bg-white p-4">
-        <View className="mb-2 flex-row items-baseline justify-between">
-          <Text className="font-lexend-bold text-base text-ink">
-            {xp} XP no total
+      {/* Nível e experiência */}
+      <View className="gap-3 rounded-3xl bg-white p-5">
+        <View className="flex-row items-center justify-between">
+          <Text className="font-lexend-bold text-[32px] leading-[44px] text-ink">
+            Nível {progress.level}
           </Text>
-          <Text className="font-lexend text-xs text-ink-soft">
-            {progress.current}/{progress.needed} para o Nível{" "}
-            {progress.level + 1}
+          <View className="rounded-full bg-brand-soft px-3 py-1.5">
+            <Text className="font-lexend-semi text-xs text-ink">
+              {levelTitle(progress.level)}
+            </Text>
+          </View>
+        </View>
+        <View className="flex-row items-start justify-between">
+          <Text className="font-lexend-semi text-[13px] text-ink">
+            {progress.current} / {progress.needed} XP
+          </Text>
+          <Text className="font-lexend-semi text-[13px] text-ink-soft">
+            Nível {progress.level + 1}
           </Text>
         </View>
         <ProgressBar value={progress.ratio} />
+        <Text className="font-lexend text-sm text-ink-soft">
+          Faltam só {progress.needed - progress.current} XP para o Nível{" "}
+          {progress.level + 1}!
+        </Text>
       </View>
 
-      {/* Números */}
-      <View className="mt-4 flex-row">
-        <Stat icon="flame-outline" value={streak} label="dias de ofensiva" />
-        <Stat icon="book-outline" value={lessonsDone} label="lições feitas" />
-        <Stat
-          icon="checkmark-done-outline"
-          value={completedExercises}
-          label="exercícios certos"
-        />
+      {/* Ofensiva */}
+      <View
+        className="flex-row items-center gap-3 rounded-3xl bg-brand-soft p-4"
+        accessible
+        accessibilityLabel={`${streak} dias de ofensiva. ${streakMessage}`}
+      >
+        <Ionicons name="flame-outline" size={28} color={colors.ink} />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-lexend-bold text-base text-ink">
+            {streak} {streak === 1 ? "dia" : "dias"} de ofensiva
+          </Text>
+          <Text className="font-lexend text-xs text-ink">{streakMessage}</Text>
+        </View>
       </View>
 
-      <View className="mt-8">
-        <PrimaryButton
-          label="Reiniciar progresso"
-          variant="secondary"
-          onPress={confirmReset}
-        />
+      {/* Módulos concluídos */}
+      <View className="gap-3">
+        <View className="flex-row items-center justify-between">
+          <Text className="font-lexend-bold text-base text-ink">
+            Módulos concluídos
+          </Text>
+          <Text className="font-lexend-semi text-[13px] text-ink-soft">
+            {doneModules.length} {doneModules.length === 1 ? "módulo" : "módulos"}
+          </Text>
+        </View>
+
+        {doneModules.length === 0 ? (
+          <Text className="font-lexend text-sm text-ink-soft">
+            Conclua um módulo para ele aparecer aqui.
+          </Text>
+        ) : (
+          doneModules.map((m) => (
+            <View
+              key={m.id}
+              className="flex-row items-center gap-5 rounded-3xl bg-white p-5"
+              accessible
+              accessibilityLabel={`${m.title}, ${m.doneCount} de ${m.lessons.length} lições, ${m.average}% de acerto`}
+            >
+              <View className="h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-brand-soft">
+                <Ionicons name="sparkles-outline" size={24} color={colors.ink} />
+              </View>
+              <View className="flex-1 gap-1.5">
+                <Text className="font-lexend-bold text-base text-ink">
+                  {m.title}
+                </Text>
+                <Text className="font-lexend text-sm text-ink-soft">
+                  {m.doneCount}/{m.lessons.length} lições · {m.average}% de
+                  acerto
+                </Text>
+              </View>
+            </View>
+          ))
+        )}
       </View>
+
+      {/* Módulo em andamento */}
+      {currentModule && (
+        <Pressable
+          onPress={() => router.navigate("/")}
+          accessibilityRole="button"
+          accessibilityLabel={`Em andamento: módulo ${currentModule.order}, ${currentModule.title}. Abrir trilha`}
+          className="flex-row items-center gap-2.5 rounded-[14px] border border-brand-soft p-4 active:bg-brand-tint"
+        >
+          <Ionicons name="code-slash-outline" size={20} color={colors.ink} />
+          <View className="flex-1 gap-0.5">
+            <Text className="font-lexend text-xs uppercase text-ink-soft">
+              Em andamento · Módulo {currentModule.order}
+            </Text>
+            <Text className="font-lexend-semi text-[13px] text-ink">
+              {currentModule.title}
+            </Text>
+          </View>
+        </Pressable>
+      )}
+
+      {/* Fora do Figma: útil para testes e apresentações */}
+      <Pressable
+        onPress={confirmReset}
+        accessibilityRole="button"
+        className="items-center py-2"
+      >
+        <Text className="font-lexend text-xs text-ink-soft underline">
+          Reiniciar progresso
+        </Text>
+      </Pressable>
     </ScrollView>
-  );
-}
-
-function Stat({
-  icon,
-  value,
-  label,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  value: number;
-  label: string;
-}) {
-  return (
-    <View
-      className="mx-1 flex-1 items-center rounded-2xl bg-white px-2 py-4"
-      accessible
-      accessibilityLabel={`${value} ${label}`}
-    >
-      <Ionicons name={icon} size={20} color={colors.ink} />
-      <Text className="mt-1 font-lexend-bold text-xl text-ink">{value}</Text>
-      <Text className="text-center font-lexend text-xs text-ink-soft">
-        {label}
-      </Text>
-    </View>
   );
 }

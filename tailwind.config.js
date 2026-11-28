@@ -9,18 +9,18 @@ module.exports = {
       // Os mesmos valores estão em src/theme/colors.ts para uso em ícones.
       // Ao mudar uma cor aqui, mude lá também.
       colors: {
-        page: "#F3F5FA",
+        page: "#F2F3F4",
         ink: {
-          DEFAULT: "#0E1B4D",
-          soft: "#5B6180",
+          DEFAULT: "#01114A",
+          soft: "#35426F",
           faint: "#A3A8BF",
         },
-        line: "#DDE1EC",
-        // Cor principal da marca (turquesa do Figma)
+        line: "#DCE0E8",
+        // Cores do Figma: Turquesa, Ciano suave, Marinho, Azul secundário
         brand: {
-          DEFAULT: "#00BFB5",
+          DEFAULT: "#00BEB9",
           dark: "#00968E",
-          soft: "#7FDCD9",
+          soft: "#7CDDDB",
           tint: "#E2F6F5",
         },
         // Fundo dos blocos de código

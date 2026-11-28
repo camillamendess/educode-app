@@ -4,6 +4,8 @@ export const modulo2: ContentModule = {
   id: "m2",
   order: 2,
   title: "Variáveis e tipos de dados",
+  description:
+    "Guarde valores em variáveis, conheça os tipos de dados e faça contas e textos com eles.",
   lessons: [
     {
       id: "m2-l1",

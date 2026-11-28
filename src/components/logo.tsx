@@ -14,16 +14,16 @@ export function Logo({ size = "md" }: Props) {
       accessibilityLabel="EduCode"
     >
       <View
-        className={`items-center justify-center rounded-lg bg-brand ${small ? "h-7 w-7" : "h-9 w-9"}`}
+        className={`items-center justify-center bg-brand ${small ? "h-7 w-7 rounded-lg" : "h-[35px] w-[35px] rounded-[11px]"}`}
       >
         <Text
-          className={`font-code text-ink ${small ? "text-[11px]" : "text-sm"}`}
+          className={`font-code text-ink ${small ? "text-[11px]" : "text-[15px]"}`}
         >
           {"</>"}
         </Text>
       </View>
       <Text
-        className={`ml-2 font-lexend-bold text-ink ${small ? "text-xl" : "text-2xl"}`}
+        className={`ml-2 font-lexend-bold text-ink ${small ? "text-xl" : "text-[27px]"}`}
       >
         EduCode
       </Text>
