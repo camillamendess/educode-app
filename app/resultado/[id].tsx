@@ -1,129 +1,174 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Logo } from "@/components/logo";
 import { PrimaryButton } from "@/components/primary-button";
-import { findLesson, modules } from "@/content";
-import { levelTitle } from "@/features/gamification/level";
-import { UNLOCK_MIN_SCORE } from "@/features/trail/unlock";
+import { ProgressBar } from "@/components/progress-bar";
+import { findLesson } from "@/content";
+import { Mascot } from "@/features/auth/mascot";
+import { levelProgress, levelTitle } from "@/features/gamification/level";
 import { useBackToTrail } from "@/hooks/use-back-to-trail";
+import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
-type Params = {
-  id: string;
-  score: string;
-  correct: string;
-  total: string;
-  xp: string;
-  level: string;
-  previousLevel: string;
-  unlocked: string;
-};
-
 export default function ResultadoScreen() {
-  const params = useLocalSearchParams<Params>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const goBack = useBackToTrail();
   const insets = useSafeAreaInsets();
+  const goBack = useBackToTrail();
 
-  const lesson = findLesson(params.id)?.lesson;
-  const score = Number(params.score);
-  const level = Number(params.level);
-  const leveledUp = level > Number(params.previousLevel);
-  const unlockedModule = modules.find((m) => m.id === params.unlocked);
-  const passed = score >= UNLOCK_MIN_SCORE;
+  const outcome = useProgressStore((s) => s.lastOutcome);
+  const location = findLesson(id);
+
+  // Sem resultado na memória (ex.: página recarregada na web): volta para a Trilha
+  if (!outcome || outcome.lessonId !== id || !location) {
+    return <Redirect href="/" />;
+  }
+
+  const { lesson, module } = location;
+  const progress = levelProgress(outcome.xp);
+  const leveledUp = outcome.level > outcome.previousLevel;
+  const missing = progress.needed - progress.current;
+
+  // XP do nível antes desta lição (só faz sentido se continuou no mesmo nível)
+  const previousInLevel = progress.current - outcome.xpGained;
+
+  let streakMessage = "Mantida! Você já praticou hoje.";
+  if (outcome.streak > outcome.previousStreak) {
+    streakMessage =
+      outcome.streak === 1
+        ? "Ofensiva iniciada! Volte amanhã para manter."
+        : "Mais um dia na conta! Volte amanhã para continuar.";
+  }
 
   return (
     <View
       className="flex-1 bg-page"
-      style={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }}
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
       <ScrollView
         className="flex-1"
-        contentContainerClassName="px-5 pb-6"
+        contentContainerClassName="items-center gap-4 px-6 pb-4 pt-2"
         showsVerticalScrollIndicator={false}
       >
-        <View className="items-center">
-          <View
-            className={`h-20 w-20 items-center justify-center rounded-full ${passed ? "bg-brand-soft" : "bg-white"}`}
+        <Logo />
+
+        {/* Celebração */}
+        <View className="w-full items-center gap-1">
+          <Mascot />
+          <Text
+            className="text-center font-lexend-bold text-[28px] leading-[34px] text-ink"
+            accessibilityRole="header"
           >
-            <Ionicons
-              name={passed ? "trophy-outline" : "refresh"}
-              size={36}
-              color={colors.ink}
-            />
-          </View>
-          <Text className="mt-4 text-center font-lexend-bold text-3xl text-ink">
-            {passed ? "Lição concluída!" : "Lição concluída"}
+            Lição concluída!
           </Text>
-          <Text className="mt-1 text-center font-lexend text-base text-ink-soft">
-            {lesson?.title}
+          <Text className="text-center font-lexend text-sm text-ink-soft">
+            {lesson.title} · Módulo {module.order}
           </Text>
-          {!passed && (
-            <Text className="mt-3 text-center font-lexend text-sm leading-5 text-ink-soft">
-              Refaça a lição para chegar a {UNLOCK_MIN_SCORE}% de acerto. Cada
-              tentativa conta como reforço.
+        </View>
+
+        {/* Desempenho */}
+        <View className="w-full flex-row gap-3">
+          <View
+            className="flex-1 items-center gap-0.5 rounded-3xl bg-white p-4"
+            accessible
+            accessibilityLabel={`${outcome.score}% de acerto, ${outcome.correctCount} de ${outcome.total} acertos`}
+          >
+            <Text className="font-lexend-bold text-[32px] leading-[35px] text-ink">
+              {outcome.score}%
             </Text>
-          )}
+            <Text className="font-lexend-semi text-[13px] text-ink-soft">
+              {outcome.correctCount} de {outcome.total} acertos
+            </Text>
+          </View>
+          <View
+            className="flex-1 items-center gap-0.5 rounded-3xl bg-brand-soft p-4"
+            accessible
+            accessibilityLabel={`Mais ${outcome.xpGained} XP nesta lição`}
+          >
+            <Text className="font-lexend-bold text-[32px] leading-[35px] text-ink">
+              +{outcome.xpGained} XP
+            </Text>
+            <Text className="font-lexend-semi text-[13px] text-ink">
+              Nesta lição
+            </Text>
+          </View>
         </View>
 
-        {/* Números da lição */}
-        <View className="mt-6 flex-row">
-          <Stat label="Acerto" value={`${score}%`} />
-          <Stat label="XP ganho" value={`+${params.xp}`} />
-          <Stat label="Questões" value={`${params.correct}/${params.total}`} />
+        {/* Progresso de nível */}
+        <View className="w-full gap-2.5 rounded-3xl bg-white p-5">
+          <View className="flex-row items-center justify-between">
+            <View className="rounded-full bg-brand-soft px-3 py-1.5">
+              <Text className="font-lexend-semi text-xs text-ink">
+                Nível {progress.level} · {levelTitle(progress.level)}
+              </Text>
+            </View>
+            <Text className="font-lexend-semi text-[13px] text-ink-soft">
+              Nível {progress.level + 1}
+            </Text>
+          </View>
+          <View className="flex-row items-start justify-between">
+            <Text className="font-lexend-semi text-[13px] text-ink">
+              {progress.current} / {progress.needed} XP
+            </Text>
+            <Text className="font-lexend text-xs text-ink-soft">
+              {leveledUp
+                ? `+${outcome.xpGained} XP`
+                : `${previousInLevel} + ${outcome.xpGained} XP`}
+            </Text>
+          </View>
+          <ProgressBar value={progress.ratio} />
+          <Text className="font-lexend text-xs text-ink-soft">
+            {leveledUp
+              ? `Você subiu para o Nível ${progress.level}!`
+              : `Faltam ${missing} XP para o próximo nível!`}
+          </Text>
         </View>
 
-        {/* Variação: subiu de nível */}
-        {leveledUp && (
-          <View className="mt-4 flex-row items-center rounded-2xl bg-brand-soft p-4">
-            <Ionicons name="arrow-up-circle-outline" size={32} color={colors.ink} />
-            <View className="ml-3 flex-1">
-              <Text className="font-lexend-bold text-base text-ink">
-                Você subiu de nível!
-              </Text>
-              <Text className="font-lexend text-sm text-ink">
-                Agora você está no Nível {level} · {levelTitle(level)}
-              </Text>
-            </View>
+        {/* Estado da ofensiva */}
+        <View
+          className="w-full flex-row items-start gap-3 rounded-3xl border border-brand-soft p-4"
+          accessible
+          accessibilityLabel={`${outcome.streak} dias de ofensiva. ${streakMessage}`}
+        >
+          <View className="h-[42px] w-[42px] items-center justify-center rounded-[14px] bg-brand-soft">
+            <Ionicons name="flame-outline" size={24} color={colors.ink} />
           </View>
-        )}
-
-        {/* Variação: módulo liberado */}
-        {unlockedModule && (
-          <View className="mt-4 flex-row items-center rounded-2xl border-2 border-brand bg-white p-4">
-            <Ionicons name="lock-open-outline" size={28} color={colors.ink} />
-            <View className="ml-3 flex-1">
-              <Text className="font-lexend-bold text-base text-ink">
-                Módulo liberado
-              </Text>
-              <Text className="font-lexend text-sm text-ink-soft">
-                Módulo {unlockedModule.order} · {unlockedModule.title}
-              </Text>
-            </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="font-lexend-bold text-base text-ink">
+              {outcome.streak} {outcome.streak === 1 ? "dia" : "dias"} de
+              ofensiva
+            </Text>
+            <Text className="font-lexend text-xs text-ink-soft">
+              {streakMessage}
+            </Text>
           </View>
-        )}
+        </View>
       </ScrollView>
 
-      <View className="px-5">
-        <PrimaryButton label="Continuar" onPress={goBack} arrow />
-        <View className="h-3" />
+      {/* Próximos passos */}
+      <View className="gap-3 px-6 pb-4 pt-2">
         <PrimaryButton
-          label="Refazer lição"
+          label="Continuar na trilha"
+          onPress={() =>
+            // Se a lição liberou um módulo, a comemoração vem antes da Trilha
+            outcome.unlockedModuleId
+              ? router.replace({
+                  pathname: "/modulo-liberado/[id]",
+                  params: { id: outcome.unlockedModuleId },
+                })
+              : goBack()
+          }
+          arrow
+        />
+        <PrimaryButton
+          label="Revisar respostas"
           variant="secondary"
-          onPress={() => router.replace(`/licao/${params.id}`)}
+          onPress={() => router.push(`/revisao/${id}`)}
         />
       </View>
-    </View>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="mx-1 flex-1 items-center rounded-2xl bg-white py-4">
-      <Text className="font-lexend-bold text-2xl text-ink">{value}</Text>
-      <Text className="mt-1 font-lexend text-xs text-ink-soft">{label}</Text>
     </View>
   );
 }

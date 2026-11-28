@@ -12,6 +12,9 @@ interface Props {
   variant?: "primary" | "secondary";
 }
 
+// Sombra "sólida" do botão principal no Figma: 0 4 0 turquesa a 25%
+const primaryShadow = { boxShadow: "0px 4px 0px rgba(0, 190, 185, 0.25)" } as const;
+
 export function PrimaryButton({
   label,
   onPress,
@@ -19,11 +22,12 @@ export function PrimaryButton({
   arrow = false,
   variant = "primary",
 }: Props) {
+  const isPrimary = variant === "primary";
   const bg = disabled
     ? "bg-line"
-    : variant === "primary"
+    : isPrimary
       ? "bg-brand active:bg-brand-dark"
-      : "border-2 border-line bg-white active:bg-page";
+      : "border border-brand-soft bg-page active:bg-brand-tint";
 
   return (
     <Pressable
@@ -31,7 +35,8 @@ export function PrimaryButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      className={`h-14 flex-row items-center justify-center rounded-2xl px-5 ${bg}`}
+      className={`h-[52px] w-full flex-row items-center justify-center rounded-[14px] px-[18px] ${bg}`}
+      style={isPrimary && !disabled ? primaryShadow : undefined}
     >
       <Text
         className={`font-lexend-bold text-base ${disabled ? "text-ink-soft" : "text-ink"}`}
@@ -41,9 +46,9 @@ export function PrimaryButton({
       {arrow && !disabled && (
         <Ionicons
           name="arrow-forward"
-          size={18}
+          size={19}
           color={colors.ink}
-          style={{ marginLeft: 8 }}
+          style={{ marginLeft: 10 }}
         />
       )}
     </Pressable>

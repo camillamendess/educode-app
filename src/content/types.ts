@@ -71,6 +71,8 @@ export interface ContentModule {
   id: string;
   order: number;
   title: string;
+  /** Uma frase sobre o que o módulo ensina (tela de módulo liberado) */
+  description: string;
   lessons: Lesson[];
 }
 

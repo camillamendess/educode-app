@@ -45,6 +45,16 @@ export default function RootLayout() {
           name="resultado/[id]"
           options={{ presentation: "fullScreenModal", gestureEnabled: false }}
         />
+        <Stack.Screen
+          name="modulo-liberado/[id]"
+          options={{ presentation: "fullScreenModal", gestureEnabled: false }}
+        />
+        {/* Também modal: no iOS, uma tela comum aberta sobre um modal fica escondida atrás dele */}
+        <Stack.Screen
+          name="revisao/[id]"
+          options={{ presentation: "fullScreenModal" }}
+        />
+
       </Stack>
     </GestureHandlerRootView>
   );

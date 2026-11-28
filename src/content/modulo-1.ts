@@ -4,6 +4,8 @@ export const modulo1: ContentModule = {
   id: "m1",
   order: 1,
   title: "Primeiros passos",
+  description:
+    "Mostre mensagens na tela, escreva instruções em sequência e organize seu código com comentários.",
   lessons: [
     {
       id: "m1-l1",

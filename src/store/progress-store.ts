@@ -9,7 +9,11 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { ExerciseType, findLesson, modules } from "@/content";
 import { levelFromXp } from "@/features/gamification/level";
-import { nextStreak, toDateKey } from "@/features/gamification/streak";
+import {
+  nextStreak,
+  toDateKey,
+  visibleStreak,
+} from "@/features/gamification/streak";
 import { xpForCorrectAnswer } from "@/features/gamification/xp";
 import { LessonScores, unlockedModuleIds } from "@/features/trail/unlock";
 
@@ -17,6 +21,8 @@ export interface ExerciseResult {
   exerciseId: string;
   type: ExerciseType;
   correct: boolean;
+  /** Resposta do aluno em texto, usada na revisão de respostas */
+  answerText: string;
 }
 
 export interface LessonOutcome {
@@ -25,10 +31,16 @@ export interface LessonOutcome {
   correctCount: number;
   total: number;
   xpGained: number;
+  previousXp: number;
+  xp: number;
   previousLevel: number;
   level: number;
+  previousStreak: number;
+  streak: number;
   /** Módulo liberado por esta lição, se houver */
   unlockedModuleId?: string;
+  /** Resposta de cada exercício, para a revisão */
+  results: ExerciseResult[];
 }
 
 interface ProgressState {
@@ -40,6 +52,8 @@ interface ProgressState {
   completedExerciseIds: string[];
   /** Melhor percentual de acerto por lição */
   lessonScores: LessonScores;
+  /** Última lição concluída nesta sessão (não é salvo no aparelho) */
+  lastOutcome: LessonOutcome | null;
 
   completeLesson: (
     lessonId: string,
@@ -61,6 +75,7 @@ export const useProgressStore = create<ProgressState>()(
   persist(
     (set, get) => ({
       ...initialProgress,
+      lastOutcome: null,
 
       completeLesson: (lessonId, results) => {
         if (!findLesson(lessonId)) {
@@ -91,33 +106,44 @@ export const useProgressStore = create<ProgressState>()(
         const unlockedModuleId = after.find((id) => !before.includes(id));
 
         const xp = state.xp + xpGained;
+        const streak = nextStreak(state.streak, state.lastActivityDate);
 
-        set({
-          xp,
-          streak: nextStreak(state.streak, state.lastActivityDate),
-          lastActivityDate: toDateKey(new Date()),
-          completedExerciseIds: [...completed],
-          lessonScores,
-        });
-
-        return {
+        const outcome: LessonOutcome = {
           lessonId,
           score,
           correctCount,
           total,
           xpGained,
+          previousXp: state.xp,
+          xp,
           previousLevel: levelFromXp(state.xp),
           level: levelFromXp(xp),
+          previousStreak: visibleStreak(state.streak, state.lastActivityDate),
+          streak,
           unlockedModuleId,
+          results,
         };
+
+        set({
+          xp,
+          streak,
+          lastActivityDate: toDateKey(new Date()),
+          completedExerciseIds: [...completed],
+          lessonScores,
+          lastOutcome: outcome,
+        });
+
+        return outcome;
       },
 
-      resetProgress: () => set(initialProgress),
+      resetProgress: () => set({ ...initialProgress, lastOutcome: null }),
     }),
     {
       name: "educode-progress",
       version: 1,
       storage: createJSONStorage(() => AsyncStorage),
+      // lastOutcome serve só para as telas de resultado e revisão
+      partialize: ({ lastOutcome: _lastOutcome, ...rest }) => rest,
     },
   ),
 );

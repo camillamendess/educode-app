@@ -2,14 +2,14 @@
 // Espelho de tailwind.config.js: mantenha os dois iguais.
 
 export const colors = {
-  page: "#F3F5FA",
-  ink: "#0E1B4D",
-  inkSoft: "#5B6180",
+  page: "#F2F3F4",
+  ink: "#01114A",
+  inkSoft: "#35426F",
   inkFaint: "#A3A8BF",
-  line: "#DDE1EC",
-  brand: "#00BFB5",
+  line: "#DCE0E8",
+  brand: "#00BEB9",
   brandDark: "#00968E",
-  brandSoft: "#7FDCD9",
+  brandSoft: "#7CDDDB",
   brandTint: "#E2F6F5",
   code: "#0B1B4D",
   err: "#D64545",

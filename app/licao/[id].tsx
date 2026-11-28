@@ -11,6 +11,7 @@ import { ProgressBar } from "@/components/progress-bar";
 import { findLesson, LessonLocation } from "@/content";
 import {
   Answer,
+  answerToText,
   CONFIRM_LABEL,
   emptyAnswer,
   EXERCISE_TYPE_LABEL,
@@ -67,6 +68,7 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
         exerciseId: exercise.id,
         type: exercise.type,
         correct: isAnswerCorrect(exercise, answer),
+        answerText: answerToText(exercise, answer),
       },
     ]);
     setChecked(true);
@@ -74,20 +76,8 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
 
   const next = () => {
     if (isLast) {
-      const outcome = completeLesson(lesson.id, results);
-      router.replace({
-        pathname: "/resultado/[id]",
-        params: {
-          id: lesson.id,
-          score: String(outcome.score),
-          correct: String(outcome.correctCount),
-          total: String(outcome.total),
-          xp: String(outcome.xpGained),
-          level: String(outcome.level),
-          previousLevel: String(outcome.previousLevel),
-          unlocked: outcome.unlockedModuleId ?? "",
-        },
-      });
+      completeLesson(lesson.id, results);
+      router.replace(`/resultado/${lesson.id}`);
       return;
     }
     const nextExercise = lesson.exercises[index + 1];
