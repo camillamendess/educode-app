@@ -19,6 +19,7 @@ import {
   isAnswerComplete,
   isAnswerCorrect,
 } from "@/features/exercises/answer";
+import { wrongSlots } from "@/features/exercises/drag-blocks";
 import { ExerciseView } from "@/features/exercises/exercise-view";
 import { FeedbackPanel } from "@/features/exercises/feedback-panel";
 import { PromptCard } from "@/features/exercises/prompt-card";
@@ -55,6 +56,10 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
   const [checked, setChecked] = useState(false);
   const [results, setResults] = useState<ExerciseResult[]>([]);
   const [dragging, setDragging] = useState(false);
+  // Drag-and-drop: a 1ª resposta errada abre uma nova tentativa (estado
+  // "posição errada"). A nota usa sempre a 1ª tentativa.
+  const [retrying, setRetrying] = useState(false);
+  const [mistakes, setMistakes] = useState<number[] | null>(null);
 
   const exercise = lesson.exercises[index];
   const total = lesson.exercises.length;
@@ -62,16 +67,38 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
   const correct = checked && isAnswerCorrect(exercise, answer);
 
   const confirm = () => {
-    setResults((prev) => [
-      ...prev,
-      {
-        exerciseId: exercise.id,
-        type: exercise.type,
-        correct: isAnswerCorrect(exercise, answer),
-        answerText: answerToText(exercise, answer),
-      },
-    ]);
+    const isCorrect = isAnswerCorrect(exercise, answer);
+
+    // Só a 1ª tentativa entra na nota e no XP
+    if (!retrying) {
+      setResults((prev) => [
+        ...prev,
+        {
+          exerciseId: exercise.id,
+          type: exercise.type,
+          correct: isCorrect,
+          answerText: answerToText(exercise, answer),
+        },
+      ]);
+    }
+
+    if (
+      exercise.type === "drag_blocks" &&
+      answer.type === "drag_blocks" &&
+      !isCorrect &&
+      !retrying
+    ) {
+      setRetrying(true);
+      setMistakes(wrongSlots(exercise, answer.slots));
+      return;
+    }
     setChecked(true);
+  };
+
+  const changeAnswer = (next: Answer) => {
+    setAnswer(next);
+    // Mexeu nos blocos: sai do estado "posição errada" e libera o botão
+    setMistakes(null);
   };
 
   const next = () => {
@@ -84,37 +111,39 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
     setIndex(index + 1);
     setAnswer(emptyAnswer(nextExercise));
     setChecked(false);
+    setRetrying(false);
+    setMistakes(null);
   };
 
   return (
     <View className="flex-1 bg-page" style={{ paddingTop: insets.top + 8 }}>
       {/* Cabeçalho: fechar, logo e ofensiva */}
-      <View className="flex-row items-center justify-between px-5">
+      <View className="flex-row items-center justify-between px-6">
         <Pressable
           onPress={() => goBack()}
           accessibilityRole="button"
           accessibilityLabel="Sair da lição"
-          className="h-9 w-9 items-center justify-center rounded-full bg-white active:opacity-70"
+          className="h-[37px] w-[37px] items-center justify-center rounded-[14px] bg-white active:opacity-70"
         >
           <Ionicons name="close" size={20} color={colors.ink} />
         </Pressable>
-        <Logo size="sm" />
+        <Logo />
         <View
-          className="w-9 flex-row items-center justify-end"
+          className="w-[37px] flex-row items-center justify-end gap-1"
           accessible
           accessibilityLabel={`${streak} dias de ofensiva`}
         >
-          <Ionicons name="flame-outline" size={16} color={colors.ink} />
-          <Text className="ml-0.5 font-lexend-semi text-xs text-ink">
+          <Ionicons name="flame-outline" size={18} color={colors.ink} />
+          <Text className="font-lexend-semi text-[13px] text-ink">
             {streak}
           </Text>
         </View>
       </View>
 
       {/* Progresso da lição */}
-      <View className="mt-4 px-5">
-        <View className="mb-1.5 flex-row justify-between">
-          <Text className="font-lexend-bold text-xs text-ink">
+      <View className="mt-3.5 gap-2 px-6">
+        <View className="flex-row items-start justify-between">
+          <Text className="font-lexend-semi text-[13px] text-ink">
             Questão {index + 1} de {total}
           </Text>
           <Text className="font-lexend text-xs text-ink-soft">
@@ -132,13 +161,15 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
         contentContainerStyle={{ paddingBottom: checked ? 360 : 24 }}
         showsVerticalScrollIndicator={false}
       >
-        <View className="px-5 pt-5">
-          <Text className="font-lexend text-xs uppercase tracking-wider text-ink-soft">
-            Módulo {module.order} · {module.title}
-          </Text>
-          <Text className="mb-4 mt-1 font-lexend-bold text-3xl text-ink">
-            {lesson.title}
-          </Text>
+        <View className="gap-3.5 px-6 pt-3.5">
+          <View className="gap-0.5">
+            <Text className="font-lexend text-xs uppercase text-ink-soft">
+              Módulo {module.order} · {module.title}
+            </Text>
+            <Text className="font-lexend-bold text-[28px] leading-[34px] text-ink">
+              {lesson.title}
+            </Text>
+          </View>
 
           <PromptCard exercise={exercise} />
 
@@ -146,8 +177,9 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
             key={exercise.id}
             exercise={exercise}
             answer={answer}
-            onChange={setAnswer}
+            onChange={changeAnswer}
             checked={checked}
+            mistakes={mistakes}
             onDraggingChange={setDragging}
           />
         </View>
@@ -155,14 +187,19 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
 
       {/* Rodapé: confirmar, ou painel de feedback depois de confirmar */}
       {!checked ? (
-        <View className="px-5 pt-3" style={{ paddingBottom: insets.bottom + 16 }}>
-          <Text className="mb-3 text-center font-lexend text-xs text-ink-soft">
-            {footerHint(answer)}
+        <View
+          className="gap-3 px-6 pt-4"
+          style={{ paddingBottom: insets.bottom + 20 }}
+        >
+          <Text className="text-center font-lexend text-xs text-ink-soft">
+            {mistakes
+              ? "Ajuste a ordem dos blocos para tentar novamente."
+              : footerHint(answer)}
           </Text>
           <PrimaryButton
             label={CONFIRM_LABEL[exercise.type]}
             onPress={confirm}
-            disabled={!isAnswerComplete(answer)}
+            disabled={!!mistakes || !isAnswerComplete(answer)}
             arrow
           />
         </View>

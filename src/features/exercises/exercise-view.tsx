@@ -10,6 +10,8 @@ interface Props {
   answer: Answer;
   onChange: (answer: Answer) => void;
   checked: boolean;
+  /** Linhas erradas da 1ª tentativa no drag-and-drop */
+  mistakes?: number[] | null;
   onDraggingChange?: (dragging: boolean) => void;
 }
 
@@ -19,6 +21,7 @@ export function ExerciseView({
   answer,
   onChange,
   checked,
+  mistakes,
   onDraggingChange,
 }: Props) {
   if (exercise.type === "multiple_choice" && answer.type === "multiple_choice") {
@@ -48,6 +51,7 @@ export function ExerciseView({
         exercise={exercise}
         slots={answer.slots}
         checked={checked}
+        mistakes={mistakes}
         onChange={(slots) => onChange({ type: "drag_blocks", slots })}
         onDraggingChange={onDraggingChange}
       />

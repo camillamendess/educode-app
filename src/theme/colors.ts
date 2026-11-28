@@ -12,8 +12,8 @@ export const colors = {
   brandSoft: "#7CDDDB",
   brandTint: "#E2F6F5",
   code: "#0B1B4D",
-  err: "#D64545",
-  errTint: "#FCE8EA",
+  err: "#A33450",
+  errTint: "#FBECEF",
   streak: "#F26B1D",
   white: "#FFFFFF",
 } as const;

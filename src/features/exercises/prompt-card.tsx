@@ -16,17 +16,17 @@ export function PromptCard({ exercise }: { exercise: Exercise }) {
   const code = exercise.type === "multiple_choice" ? exercise.code : undefined;
 
   return (
-    <View className="mb-4 rounded-2xl bg-white p-4">
+    <View className="gap-1.5 rounded-3xl bg-white p-4">
       <Text className="font-lexend-bold text-base leading-6 text-ink">
         {exercise.prompt}
       </Text>
       {sub && (
-        <Text className="mt-1 font-lexend text-xs leading-5 text-ink-soft">
+        <Text className="font-lexend text-xs leading-[18px] text-ink-soft">
           {sub}
         </Text>
       )}
       {code && (
-        <View className="mt-3">
+        <View className="mt-1.5">
           <CodeBlock code={code} />
         </View>
       )}

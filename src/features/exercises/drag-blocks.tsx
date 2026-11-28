@@ -14,6 +14,11 @@ interface Props {
   slots: (number | null)[];
   onChange: (slots: (number | null)[]) => void;
   checked: boolean;
+  /**
+   * Linhas erradas da primeira tentativa. Enquanto existir, a tela mostra o
+   * estado "posição errada" e o aluno pode reorganizar e tentar de novo.
+   */
+  mistakes?: number[] | null;
   /** Avisa o player para travar a rolagem enquanto um bloco é arrastado */
   onDraggingChange?: (dragging: boolean) => void;
 }
@@ -28,22 +33,39 @@ interface Rect {
 const contains = (r: Rect, x: number, y: number) =>
   x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 
+/** Linhas cujo bloco não é o esperado */
+export function wrongSlots(
+  exercise: DragBlocksExercise,
+  slots: (number | null)[],
+): number[] {
+  return slots.flatMap((block, i) =>
+    block === null || exercise.blocks[block] !== exercise.blocks[i] ? [i] : [],
+  );
+}
+
 export function DragBlocks({
   exercise,
   slots,
   onChange,
   checked,
+  mistakes,
   onDraggingChange,
 }: Props) {
   // Ordem embaralhada fixa enquanto o exercício estiver na tela
   const [pool] = useState(() => shuffledIndices(exercise.blocks.length));
-  const [dragFrom, setDragFrom] = useState<BlockSource["from"] | null>(null);
+  const [dragSource, setDragSource] = useState<BlockSource | null>(null);
   const [hoverSlot, setHoverSlot] = useState<number | null>(null);
 
   const slotRefs = useRef<(View | null)[]>([]);
   const slotRects = useRef<(Rect | null)[]>([]);
 
   const placedCount = slots.filter((s) => s !== null).length;
+  const allPlaced = placedCount === slots.length;
+
+  // Linhas em vermelho: na nova tentativa (mistakes) ou depois de conferir
+  const wrong = new Set(
+    mistakes ?? (checked ? wrongSlots(exercise, slots) : []),
+  );
 
   // Mede as linhas no início do arrasto. Com a rolagem travada,
   // as posições continuam válidas até o bloco ser solto.
@@ -56,11 +78,11 @@ export function DragBlocks({
   };
 
   const slotAt = (x: number, y: number) =>
-    slotRects.current.findIndex((r) => r !== null && contains(r, x, y));
+    slotRects.current.findIndex((r) => r != null && contains(r, x, y));
 
   const handleDragStart = (source: BlockSource) => {
     measureSlots();
-    setDragFrom(source.from);
+    setDragSource(source);
     onDraggingChange?.(true);
   };
 
@@ -71,7 +93,7 @@ export function DragBlocks({
 
   const handleDrop = (source: BlockSource, x: number, y: number) => {
     const target = slotAt(x, y);
-    setDragFrom(null);
+    setDragSource(null);
     setHoverSlot(null);
     onDraggingChange?.(false);
     if (target < 0) return;
@@ -109,14 +131,18 @@ export function DragBlocks({
 
   // A seção de onde o bloco sai fica por cima da outra durante o arrasto
   const lift = (section: BlockSource["from"]) =>
-    dragFrom === section ? { zIndex: 10, elevation: 10 } : undefined;
+    dragSource?.from === section ? { zIndex: 10, elevation: 10 } : undefined;
+
+  let bankHint = "Segure pela alça e leve cada bloco até uma linha.";
+  if (dragSource) bankHint = "Leve o bloco até a área marcada e solte.";
+  else if (allPlaced) bankHint = "Você pode arrastar os blocos para mudar a ordem.";
 
   return (
-    <View>
-      {/* Linhas do código montado */}
-      <View className="rounded-2xl bg-white p-4" style={lift("slot")}>
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="font-lexend-bold text-xs uppercase tracking-wider text-ink">
+    <View className="gap-3.5">
+      {/* Área de montagem */}
+      <View className="gap-2 rounded-3xl bg-white p-3" style={lift("slot")}>
+        <View className="flex-row items-center justify-between">
+          <Text className="font-lexend-semi text-[13px] uppercase text-ink">
             Seu código
           </Text>
           <Text className="font-lexend text-xs text-ink-soft">
@@ -126,57 +152,50 @@ export function DragBlocks({
 
         {slots.map((block, i) => {
           const isHover = hoverSlot === i;
-          const tone = !checked
-            ? "default"
-            : block !== null && exercise.blocks[block] === exercise.blocks[i]
-              ? "right"
-              : "wrong";
-
           return (
-            <View key={i} className="mb-2 flex-row items-center">
-              <Text className="w-6 font-code text-sm text-ink-soft">
-                {i + 1}
-              </Text>
-              <View
-                ref={(el) => {
-                  slotRefs.current[i] = el;
-                }}
-                collapsable={false}
-                className="flex-1"
-              >
-                {block === null ? (
+            <View
+              key={i}
+              ref={(el) => {
+                slotRefs.current[i] = el;
+              }}
+              collapsable={false}
+            >
+              {block === null ? (
+                <EmptySlot
+                  line={i + 1}
+                  hover={isHover}
+                  first={placedCount === 0}
+                />
+              ) : (
+                <View className="flex-row items-center gap-2">
+                  <Text className="w-3 font-lexend text-xs text-ink-soft">
+                    {i + 1}
+                  </Text>
                   <View
-                    className={`min-h-[48px] justify-center rounded-xl px-3 ${isHover ? "border-2 border-dashed border-brand bg-brand-soft" : "bg-page"}`}
-                  >
-                    <Text
-                      className={`font-lexend text-xs ${isHover ? "text-ink" : "text-ink-faint"}`}
-                    >
-                      {isHover ? "Solte aqui" : "Arraste um bloco para cá"}
-                    </Text>
-                  </View>
-                ) : (
-                  <View
-                    className={
-                      isHover ? "rounded-xl border-2 border-dashed border-brand" : ""
-                    }
+                    className={`flex-1 ${isHover ? "rounded-xl border-2 border-dashed border-ink" : ""}`}
                   >
                     <DraggableBlock
                       {...blockProps}
                       text={exercise.blocks[block]}
                       source={{ from: "slot", slot: i }}
-                      tone={tone}
+                      tone={wrong.has(i) ? "wrong" : "default"}
                     />
                   </View>
-                )}
-              </View>
+                </View>
+              )}
             </View>
           );
         })}
       </View>
 
-      {/* Blocos disponíveis */}
-      <View style={lift("pool")}>
-        <View className="mb-2 mt-4 flex-row items-center justify-between">
+      {/* Orientação de correção (estado "posição errada") */}
+      {mistakes && mistakes.length > 0 && (
+        <CorrectionHint exercise={exercise} slots={slots} mistakes={mistakes} />
+      )}
+
+      {/* Banco de blocos */}
+      <View className="gap-2" style={lift("pool")}>
+        <View className="flex-row items-start justify-between">
           <Text className="font-lexend text-xs text-ink-soft">
             Blocos disponíveis
           </Text>
@@ -185,33 +204,107 @@ export function DragBlocks({
 
         {pool.map((block) => {
           const slotIndex = slots.indexOf(block);
+          if (slotIndex >= 0) {
+            return (
+              <View
+                key={block}
+                className="h-7 flex-row items-center gap-2 rounded-[10px] border border-dashed border-line px-3"
+              >
+                <Ionicons name="checkmark" size={14} color={colors.ink} />
+                <Text className="font-lexend text-xs text-ink-soft">
+                  Bloco na linha {slotIndex + 1}
+                </Text>
+              </View>
+            );
+          }
+
+          const moving =
+            dragSource?.from === "pool" && dragSource.block === block;
           return (
-            <View key={block} className="mb-2">
-              {slotIndex >= 0 ? (
-                <View className="min-h-[48px] flex-row items-center rounded-xl bg-page px-3">
-                  <Ionicons name="checkmark" size={16} color={colors.inkSoft} />
-                  <Text className="ml-2 font-lexend text-xs text-ink-soft">
-                    Bloco na linha {slotIndex + 1}
+            <View key={block}>
+              {/* Origem do bloco: aparece por baixo enquanto ele é arrastado */}
+              {moving && (
+                <View className="absolute inset-0 flex-row items-center gap-2 rounded-[10px] border border-dashed border-line px-3">
+                  <Ionicons name="arrow-up" size={14} color={colors.ink} />
+                  <Text className="font-lexend text-xs text-ink-soft">
+                    Bloco em movimento
                   </Text>
                 </View>
-              ) : (
-                <DraggableBlock
-                  {...blockProps}
-                  text={exercise.blocks[block]}
-                  source={{ from: "pool", block }}
-                />
               )}
+              <DraggableBlock
+                {...blockProps}
+                text={exercise.blocks[block]}
+                source={{ from: "pool", block }}
+              />
             </View>
           );
         })}
 
-        {!checked && (
-          <Text className="mt-1 font-lexend text-xs text-ink-soft">
-            {placedCount < slots.length
-              ? "Segure um bloco e leve até uma linha, ou toque para encaixar."
-              : "Arraste os blocos para mudar a ordem, ou toque para tirar."}
-          </Text>
+        {!checked && !mistakes && (
+          <Text className="font-lexend text-xs text-ink-soft">{bankHint}</Text>
         )}
+      </View>
+    </View>
+  );
+}
+
+/** Linha vazia: tracejada, com o número dentro. Vira alvo ao arrastar por cima */
+function EmptySlot({
+  line,
+  hover,
+  first,
+}: {
+  line: number;
+  hover: boolean;
+  first: boolean;
+}) {
+  return (
+    <View
+      className={`h-[44px] flex-row items-center gap-2.5 rounded-[10px] px-3 ${hover ? "border-2 border-dashed border-ink bg-brand-soft" : "border border-dashed border-line bg-page"}`}
+    >
+      <Text className="font-lexend-semi text-[13px] text-ink-soft">{line}</Text>
+      <Text className="flex-1 font-lexend text-xs text-ink-soft">
+        {hover
+          ? first
+            ? "Solte aqui para começar"
+            : "Solte aqui"
+          : "Arraste um bloco para cá"}
+      </Text>
+      {hover && <Ionicons name="download-outline" size={16} color={colors.ink} />}
+    </View>
+  );
+}
+
+/** Caixa rosada que explica o primeiro erro e como corrigir */
+function CorrectionHint({
+  exercise,
+  slots,
+  mistakes,
+}: {
+  exercise: DragBlocksExercise;
+  slots: (number | null)[];
+  mistakes: number[];
+}) {
+  const firstWrong = mistakes[0];
+  const block = slots[firstWrong];
+  const text = block === null ? "" : exercise.blocks[block];
+  const rightLine = exercise.blocks.indexOf(text) + 1;
+
+  return (
+    <View
+      className="flex-row items-start gap-2 rounded-[14px] bg-err-tint p-2.5"
+      accessibilityLiveRegion="polite"
+    >
+      <Ionicons name="alert-circle-outline" size={18} color={colors.err} />
+      <View className="flex-1 gap-0.5">
+        <Text className="font-lexend-semi text-[13px] text-err">
+          {mistakes.length === 1
+            ? "Um bloco está na linha errada"
+            : `${mistakes.length} blocos estão fora de ordem`}
+        </Text>
+        <Text className="font-lexend text-xs leading-[18px] text-ink">
+          Mova {text} para a linha {rightLine}.
+        </Text>
       </View>
     </View>
   );

@@ -1,5 +1,6 @@
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Pressable, Text } from "react-native";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
@@ -17,8 +18,8 @@ interface Props {
   text: string;
   source: BlockSource;
   disabled?: boolean;
-  /** Cor da borda depois da correção */
-  tone?: "default" | "right" | "wrong";
+  /** "wrong": bloco na posição errada depois de conferir */
+  tone?: "default" | "wrong";
   onDragStart: (source: BlockSource) => void;
   onDragMove: (x: number, y: number) => void;
   onDrop: (source: BlockSource, x: number, y: number) => void;
@@ -26,9 +27,13 @@ interface Props {
 }
 
 /**
- * Bloco de código que pode ser arrastado (segurar e mover) ou tocado.
- * - Arrastar: gesto Pan do gesture-handler, ativado depois de segurar 150 ms.
- * - Tocar: Pressable comum. É a alternativa acessível ao arrasto.
+ * Bloco de código do drag-and-drop, com os estados do Figma:
+ * - parado: branco com borda cinza e a alça (grip) à esquerda;
+ * - arrastando: ciano, inclinado -3°, com sombra e o ícone da mão;
+ * - errado: fundo rosado, borda vinho e o ícone ⓧ à direita.
+ *
+ * Arrastar usa o gesto Pan do gesture-handler (ativa depois de segurar 150 ms).
+ * Tocar usa um Pressable comum e é a alternativa acessível ao arrasto.
  */
 export function DraggableBlock({
   text,
@@ -45,6 +50,7 @@ export function DraggableBlock({
   const lifted = useSharedValue(0);
   // Evita que soltar o bloco depois de arrastar conte também como toque
   const dragged = useSharedValue(false);
+  const [dragging, setDragging] = useState(false);
 
   // Callbacks no thread de JS: simplifica a integração com o estado do React
   const pan = Gesture.Pan()
@@ -54,6 +60,7 @@ export function DraggableBlock({
     .onStart(() => {
       dragged.set(true);
       lifted.set(1);
+      setDragging(true);
       onDragStart(source);
     })
     .onUpdate((e) => {
@@ -66,6 +73,7 @@ export function DraggableBlock({
     })
     .onFinalize(() => {
       lifted.set(0);
+      setDragging(false);
       tx.set(withTiming(0, { duration: 180 }));
       ty.set(withTiming(0, { duration: 180 }));
     });
@@ -82,30 +90,25 @@ export function DraggableBlock({
     transform: [
       { translateX: tx.get() },
       { translateY: ty.get() },
-      { scale: lifted.get() ? 1.03 : 1 },
+      { rotate: lifted.get() ? "-3deg" : "0deg" },
     ],
     zIndex: lifted.get() ? 100 : 0,
     elevation: lifted.get() ? 8 : 0,
-    shadowOpacity: lifted.get() ? 0.18 : 0,
+    // Sombra do Figma (0 8 16, marinho a 19%), só enquanto arrasta.
+    // Raio e deslocamento também zeram: na web a sombra aparece mesmo com opacidade 0.
+    shadowOpacity: lifted.get() ? 0.19 : 0,
+    shadowRadius: lifted.get() ? 16 : 0,
+    shadowOffset: { width: 0, height: lifted.get() ? 8 : 0 },
   }));
 
-  const box = {
-    default: "border-line bg-white",
-    right: "border-brand bg-brand-tint",
-    wrong: "border-err bg-err-tint",
-  }[tone];
+  let box = "border border-line bg-white";
+  if (tone === "wrong") box = "border-2 border-err bg-err-tint";
+  if (dragging) box = "border-2 border-brand bg-brand-soft";
 
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
-        style={[
-          style,
-          {
-            shadowColor: colors.ink,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: 4 },
-          },
-        ]}
+        style={[{ shadowColor: colors.ink }, style]}
       >
         <Pressable
           onPressIn={() => {
@@ -120,15 +123,30 @@ export function DraggableBlock({
               ? "Toque para encaixar na próxima linha livre"
               : "Toque para tirar o bloco desta linha"
           }
-          className={`min-h-[48px] flex-row items-center rounded-xl border px-3 py-2.5 ${box}`}
+          className={`min-h-[44px] flex-row items-center gap-2 rounded-[10px] px-2.5 py-2 ${box}`}
         >
           <MaterialCommunityIcons
-            name="drag"
-            size={18}
-            color={colors.inkSoft}
+            name="drag-vertical"
+            size={14}
+            color={colors.ink}
           />
-          <Text className="ml-2 flex-1 font-code text-sm text-ink">{text}</Text>
+          <Text className="flex-1 font-code text-xs leading-4 text-ink">
+            {text}
+          </Text>
+          {tone === "wrong" && !dragging && (
+            <Ionicons name="close-circle-outline" size={17} color={colors.err} />
+          )}
         </Pressable>
+
+        {/* Ponto de contato: a "mão" que segura o bloco */}
+        {dragging && (
+          <View
+            className="absolute h-7 w-7 items-center justify-center rounded-full bg-white"
+            style={{ right: 22, bottom: -14 }}
+          >
+            <Ionicons name="hand-left-outline" size={18} color={colors.ink} />
+          </View>
+        )}
       </Animated.View>
     </GestureDetector>
   );

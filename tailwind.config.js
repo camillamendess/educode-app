@@ -30,7 +30,7 @@ module.exports = {
         },
         // Feedback de resposta e gamificação
         ok: "#00968E",
-        err: { DEFAULT: "#D64545", tint: "#FCE8EA" },
+        err: { DEFAULT: "#A33450", tint: "#FBECEF" },
         streak: "#F26B1D",
       },
       fontFamily: {
