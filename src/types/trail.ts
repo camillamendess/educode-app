@@ -25,5 +25,7 @@ export interface TrailModule {
   average: number | null;
   /** Título do módulo anterior, usado na mensagem de bloqueio */
   previousTitle?: string;
+  /** Situação do módulo anterior, para mostrar quanto falta para liberar */
+  previous?: { average: number | null; doneCount: number; total: number };
   lessons: TrailLesson[];
 }

@@ -13,7 +13,8 @@ export function buildTrail(
   modules: ContentModule[],
   scores: LessonScores,
 ): TrailModule[] {
-  return modules.map((module, index) => {
+  const trail: TrailModule[] = [];
+  modules.forEach((module, index) => {
     const unlocked = isModuleUnlocked(modules, index, scores);
 
     let currentAssigned = false;
@@ -47,7 +48,8 @@ export function buildTrail(
           : "in_progress";
     }
 
-    return {
+    const prev = trail[index - 1];
+    trail.push({
       id: module.id,
       order: module.order,
       title: module.title,
@@ -55,7 +57,13 @@ export function buildTrail(
       doneCount: done.length,
       average,
       previousTitle: modules[index - 1]?.title,
+      previous: prev && {
+        average: prev.average,
+        doneCount: prev.doneCount,
+        total: prev.lessons.length,
+      },
       lessons,
-    };
+    });
   });
+  return trail;
 }

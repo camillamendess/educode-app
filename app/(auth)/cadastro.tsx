@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, Text, View } from "react-native";
 
 import { AuthButton, GoogleAccess } from "@/features/auth/buttons";
+import { Checkbox } from "@/features/auth/checkbox";
 import { AuthScreen } from "@/features/auth/screen";
 import { TextField } from "@/features/auth/text-field";
 
@@ -15,6 +16,8 @@ export default function CadastroScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
 
   const submit = () => {
     if (!name.trim() || !email.includes("@")) {
@@ -26,6 +29,12 @@ export default function CadastroScreen() {
       return;
     }
     setError(undefined);
+    // LGPD: o aceite precisa ser uma ação do aluno, não um texto passivo
+    if (!acceptedTerms) {
+      setTermsError(true);
+      return;
+    }
+    setTermsError(false);
     // TODO: criar a conta com o Supabase quando src/lib/supabase.ts estiver pronto.
     router.replace("/");
   };
@@ -84,11 +93,28 @@ export default function CadastroScreen() {
             <Text className="font-lexend text-xs text-ink-soft">Use pelo menos 8 caracteres.</Text>
           </View>
         </View>
-        <Text className="font-lexend text-xs leading-[18px] text-ink-soft">
-          Ao criar sua conta, você concorda com nossos{" "}
-          <Text className="font-lexend-bold text-ink underline">Termos de Uso</Text> e{" "}
-          <Text className="font-lexend-bold text-ink underline">Política de Privacidade.</Text>
-        </Text>
+        <View className="gap-[6px]">
+          <Checkbox
+            checked={acceptedTerms}
+            onChange={(value) => {
+              setAcceptedTerms(value);
+              if (value) setTermsError(false);
+            }}
+            error={termsError}
+            accessibilityLabel="Li e aceito os Termos de Uso e a Política de Privacidade"
+          >
+            <Text className="font-lexend text-xs leading-[18px] text-ink-soft">
+              Li e aceito os{" "}
+              <Text className="font-lexend-bold text-ink underline">Termos de Uso</Text> e a{" "}
+              <Text className="font-lexend-bold text-ink underline">Política de Privacidade</Text>.
+            </Text>
+          </Checkbox>
+          {termsError && (
+            <Text className="font-lexend text-xs text-err">
+              Aceite os termos para criar sua conta.
+            </Text>
+          )}
+        </View>
         <AuthButton label="Criar minha conta" onPress={submit} />
         <GoogleAccess onPress={() => Alert.alert("Em breve", "Cadastro com Google ainda não está disponível.")} />
       </View>

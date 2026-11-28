@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 
+import { ProgressBar } from "@/components/progress-bar";
 import { colors } from "@/theme/colors";
 import { TrailLesson, TrailModule } from "@/types/trail";
 
@@ -189,29 +190,59 @@ function LessonItem({
 
 /** Módulo bloqueado: cartão neutro com a regra de desbloqueio */
 function LockedModule({ module }: { module: TrailModule }) {
+  const prev = module.previous;
+  const average = prev?.average ?? 0;
+  // Barra: lições feitas no módulo anterior (a média aparece no texto)
+  const ratio = prev ? prev.doneCount / prev.total : 0;
+
+  let status = "Nenhuma lição feita ainda.";
+  if (prev && prev.doneCount > 0) {
+    status =
+      prev.doneCount < prev.total
+        ? `${prev.doneCount} de ${prev.total} lições feitas · média de ${average}%`
+        : `Média de ${average}%. Refaça lições para chegar a ${UNLOCK_MIN_SCORE}%.`;
+  }
+
   return (
     <View
-      className="mb-4 rounded-3xl border border-line bg-white p-4"
+      className="mb-4 gap-3 rounded-3xl border border-dashed border-line bg-white p-4"
       accessible
-      accessibilityLabel={`Módulo ${module.order}, ${module.title}, bloqueado`}
+      accessibilityLabel={`Módulo ${module.order}, ${module.title}, bloqueado. Conclua ${module.previousTitle} com ${UNLOCK_MIN_SCORE}% de acerto para liberar. ${status}`}
     >
       <View className="flex-row items-center justify-between">
-        <Text className="font-lexend-bold text-xs uppercase tracking-wider text-ink-faint">
+        <Text className="font-lexend-bold text-xs uppercase text-ink-soft">
           Módulo {module.order} · Bloqueado
         </Text>
-        <Ionicons name="lock-closed-outline" size={16} color={colors.inkFaint} />
+        <Ionicons name="lock-closed-outline" size={18} color={colors.inkSoft} />
       </View>
-      <Text className="mt-1 font-lexend-bold text-lg text-ink-soft">
-        {module.title}
-      </Text>
-      <Text className="mt-1 font-lexend text-sm leading-5 text-ink-soft">
-        {module.previousTitle
-          ? `Conclua ${module.previousTitle} com ${UNLOCK_MIN_SCORE}% de acerto para liberar.`
-          : "Módulo bloqueado."}
-      </Text>
-      <Text className="mt-1 font-lexend text-xs text-ink-faint">
-        {module.lessons.length} lições
-      </Text>
+
+      <View className="gap-0.5">
+        <Text className="font-lexend-bold text-lg text-ink-soft">
+          {module.title}
+        </Text>
+        <Text className="font-lexend text-xs text-ink-soft">
+          {module.lessons.length} lições
+        </Text>
+      </View>
+
+      {/* Meta para liberar */}
+      <View className="gap-2.5 rounded-2xl bg-page p-3">
+        <View className="flex-row items-start gap-3">
+          <View className="h-9 w-9 items-center justify-center rounded-xl bg-white">
+            <Ionicons name="flag-outline" size={18} color={colors.ink} />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="font-lexend-semi text-[13px] text-ink">
+              Meta para liberar
+            </Text>
+            <Text className="font-lexend text-xs leading-[18px] text-ink-soft">
+              Conclua {module.previousTitle} com {UNLOCK_MIN_SCORE}% de acerto.
+            </Text>
+          </View>
+        </View>
+        <ProgressBar value={ratio} />
+        <Text className="font-lexend text-xs text-ink-soft">{status}</Text>
+      </View>
     </View>
   );
 }
