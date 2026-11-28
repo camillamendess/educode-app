@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -23,6 +23,8 @@ interface Props {
   onDragStart: (source: BlockSource) => void;
   onDragMove: (x: number, y: number) => void;
   onDrop: (source: BlockSource, x: number, y: number) => void;
+  /** Gesto cancelado pelo sistema (ex.: outra interação tomou o toque) */
+  onDragCancel: () => void;
   onTap: (source: BlockSource) => void;
 }
 
@@ -32,8 +34,8 @@ interface Props {
  * - arrastando: ciano, inclinado -3°, com sombra e o ícone da mão;
  * - errado: fundo rosado, borda vinho e o ícone ⓧ à direita.
  *
- * Arrastar usa o gesto Pan do gesture-handler (ativa depois de segurar 150 ms).
- * Tocar usa um Pressable comum e é a alternativa acessível ao arrasto.
+ * Arrastar usa o hook usePanGesture da Gesture Handler 3 (ativa depois de
+ * segurar 150 ms). Tocar usa um Pressable comum e é a alternativa acessível.
  */
 export function DraggableBlock({
   text,
@@ -43,6 +45,7 @@ export function DraggableBlock({
   onDragStart,
   onDragMove,
   onDrop,
+  onDragCancel,
   onTap,
 }: Props) {
   const tx = useSharedValue(0);
@@ -52,31 +55,33 @@ export function DraggableBlock({
   const dragged = useSharedValue(false);
   const [dragging, setDragging] = useState(false);
 
-  // Callbacks no thread de JS: simplifica a integração com o estado do React
-  const pan = Gesture.Pan()
-    .enabled(!disabled)
-    .activateAfterLongPress(150)
-    .runOnJS(true)
-    .onStart(() => {
+  const pan = usePanGesture({
+    enabled: !disabled,
+    activateAfterLongPress: 150,
+    // Callbacks no thread de JS: simplifica a integração com o estado do React
+    runOnJS: true,
+    onActivate: () => {
       dragged.set(true);
       lifted.set(1);
       setDragging(true);
       onDragStart(source);
-    })
-    .onUpdate((e) => {
+    },
+    onUpdate: (e) => {
       tx.set(e.translationX);
       ty.set(e.translationY);
       onDragMove(e.absoluteX, e.absoluteY);
-    })
-    .onEnd((e) => {
-      onDrop(source, e.absoluteX, e.absoluteY);
-    })
-    .onFinalize(() => {
+    },
+    onDeactivate: (e) => {
+      if (e.canceled) onDragCancel();
+      else onDrop(source, e.absoluteX, e.absoluteY);
+    },
+    onFinalize: () => {
       lifted.set(0);
       setDragging(false);
       tx.set(withTiming(0, { duration: 180 }));
       ty.set(withTiming(0, { duration: 180 }));
-    });
+    },
+  });
 
   const handlePress = () => {
     if (dragged.get()) {
@@ -107,9 +112,7 @@ export function DraggableBlock({
 
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View
-        style={[{ shadowColor: colors.ink }, style]}
-      >
+      <Animated.View style={[{ shadowColor: colors.ink }, style]}>
         <Pressable
           onPressIn={() => {
             dragged.set(false);
@@ -133,20 +136,20 @@ export function DraggableBlock({
           <Text className="flex-1 font-code text-xs leading-4 text-ink">
             {text}
           </Text>
-          {tone === "wrong" && !dragging && (
+          {/* Sempre montado (só some): mudar a árvore durante o gesto o cancela */}
+          <View style={{ opacity: tone === "wrong" && !dragging ? 1 : 0 }}>
             <Ionicons name="close-circle-outline" size={17} color={colors.err} />
-          )}
+          </View>
         </Pressable>
 
-        {/* Ponto de contato: a "mão" que segura o bloco */}
-        {dragging && (
-          <View
-            className="absolute h-7 w-7 items-center justify-center rounded-full bg-white"
-            style={{ right: 22, bottom: -14 }}
-          >
-            <Ionicons name="hand-left-outline" size={18} color={colors.ink} />
-          </View>
-        )}
+        {/* Ponto de contato: a "mão" que segura o bloco (sempre montada) */}
+        <View
+          pointerEvents="none"
+          className="absolute h-7 w-7 items-center justify-center rounded-full bg-white"
+          style={{ right: 22, bottom: -14, opacity: dragging ? 1 : 0 }}
+        >
+          <Ionicons name="hand-left-outline" size={18} color={colors.ink} />
+        </View>
       </Animated.View>
     </GestureDetector>
   );

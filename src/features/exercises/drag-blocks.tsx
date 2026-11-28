@@ -110,6 +110,12 @@ export function DragBlocks({
     onChange(next);
   };
 
+  const handleDragCancel = () => {
+    setDragSource(null);
+    setHoverSlot(null);
+    onDraggingChange?.(false);
+  };
+
   const handleTap = (source: BlockSource) => {
     const next = [...slots];
     if (source.from === "pool") {
@@ -127,6 +133,7 @@ export function DragBlocks({
     onDragStart: handleDragStart,
     onDragMove: handleDragMove,
     onDrop: handleDrop,
+    onDragCancel: handleDragCancel,
     onTap: handleTap,
   };
 
@@ -223,15 +230,23 @@ export function DragBlocks({
             dragSource?.from === "pool" && dragSource.block === block;
           return (
             <View key={block}>
-              {/* Origem do bloco: aparece por baixo enquanto ele é arrastado */}
-              {moving && (
-                <View className="absolute inset-0 flex-row items-center gap-2 rounded-[10px] border border-dashed border-line px-3">
-                  <Ionicons name="arrow-up" size={14} color={colors.ink} />
-                  <Text className="font-lexend text-xs text-ink-soft">
-                    Bloco em movimento
-                  </Text>
-                </View>
-              )}
+              {/* Origem do bloco: aparece por baixo enquanto ele é arrastado.
+                  Fica sempre montada (só muda a opacidade): inserir uma view
+                  antes do bloco durante o gesto muda a posição dele na árvore
+                  e a Gesture Handler 3 cancela o arrasto. */}
+              <View
+                pointerEvents="none"
+                className="absolute inset-0 flex-row items-center gap-2 rounded-[10px] border border-dashed border-line px-3"
+                style={{ opacity: moving ? 1 : 0 }}
+                // Invisível também para leitores de tela quando não está em uso
+                aria-hidden={!moving}
+                importantForAccessibility={moving ? "auto" : "no-hide-descendants"}
+              >
+                <Ionicons name="arrow-up" size={14} color={colors.ink} />
+                <Text className="font-lexend text-xs text-ink-soft">
+                  Bloco em movimento
+                </Text>
+              </View>
               <DraggableBlock
                 {...blockProps}
                 text={exercise.blocks[block]}
