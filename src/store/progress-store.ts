@@ -59,6 +59,12 @@ interface ProgressState {
     lessonId: string,
     results: ExerciseResult[],
   ) => LessonOutcome;
+  syncFromProfile: (profile: {
+    display_name: string;
+    xp_total?: number;
+    streak_count?: number;
+    last_activity_date?: string | null;
+  }) => void;
   resetProgress: () => void;
 }
 
@@ -135,6 +141,22 @@ export const useProgressStore = create<ProgressState>()(
 
         return outcome;
       },
+
+      syncFromProfile: (profile) =>
+        set((state) => ({
+          displayName: profile.display_name || state.displayName,
+          xp:
+            typeof profile.xp_total === "number" && profile.xp_total > state.xp
+              ? profile.xp_total
+              : state.xp,
+          streak:
+            typeof profile.streak_count === "number" &&
+            profile.streak_count > state.streak
+              ? profile.streak_count
+              : state.streak,
+          lastActivityDate:
+            profile.last_activity_date ?? state.lastActivityDate,
+        })),
 
       resetProgress: () => set({ ...initialProgress, lastOutcome: null }),
     }),

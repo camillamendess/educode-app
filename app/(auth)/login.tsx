@@ -6,6 +6,7 @@ import { AuthButton, GoogleAccess } from "@/features/auth/buttons";
 import { Mascot } from "@/features/auth/mascot";
 import { AuthScreen } from "@/features/auth/screen";
 import { TextField } from "@/features/auth/text-field";
+import { getAuthErrorMessage, signIn } from "@/services/auth/authService";
 
 const cardShadow = { boxShadow: "0px 6px 24px 0px rgba(1,17,74,0.08)" } as const;
 
@@ -13,15 +14,23 @@ export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(false);
 
-  const submit = () => {
+  const submit = async () => {
     if (!email.includes("@") || !password) {
       setError("Informe um e-mail válido e sua senha.");
       return;
     }
     setError(undefined);
-    // TODO: autenticar com o Supabase quando src/lib/supabase.ts estiver pronto.
-    router.replace("/");
+    setLoading(true);
+    try {
+      await signIn(email, password);
+      router.replace("/");
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -66,7 +75,7 @@ export default function LoginScreen() {
             Esqueci minha senha
           </Link>
         </View>
-        <AuthButton label="Entrar" onPress={submit} />
+        <AuthButton label="Entrar" onPress={submit} loading={loading} />
         <GoogleAccess onPress={() => Alert.alert("Em breve", "Login com Google ainda não está disponível.")} />
       </View>
 

@@ -15,8 +15,7 @@ type TabBarProps = Parameters<
 export function TabBar({
   state,
   descriptors,
-  emitter,
-  navigateToTab,
+  navigation,
   insets,
 }: TabBarProps) {
   return (
@@ -31,14 +30,13 @@ export function TabBar({
         const label = options.title ?? route.name;
 
         const onPress = () => {
-          // Mesmo fluxo da barra padrão do expo-router 58
-          const event = emitter.emit({
+          const event = navigation.emit({
             type: "tabPress",
             target: route.key,
             canPreventDefault: true,
           });
           if (!focused && !event.defaultPrevented) {
-            navigateToTab(route.key);
+            navigation.navigate(route.name, route.params);
           }
         };
 

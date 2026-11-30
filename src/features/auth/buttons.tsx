@@ -1,19 +1,43 @@
 import { Image } from "expo-image";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+
+import { colors } from "@/theme/colors";
 
 const arrowRight = require("@/../assets/images/auth/icon-arrow-right.svg");
 
 /** Botão turquesa com sombra "3D" e seta, como no Figma. */
-export function AuthButton({ label, onPress }: { label: string; onPress: () => void }) {
+export function AuthButton({
+  label,
+  onPress,
+  loading = false,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+}) {
+  const isDisabled = disabled || loading;
+
   return (
     <Pressable
       onPress={onPress}
+      disabled={isDisabled}
       accessibilityRole="button"
-      className="h-[52px] w-full flex-row items-center justify-center gap-[10px] rounded-[14px] bg-brand px-[18px] active:bg-brand-dark"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      className={`h-[52px] w-full flex-row items-center justify-center gap-[10px] rounded-[14px] bg-brand px-[18px] ${
+        isDisabled ? "opacity-70" : "active:bg-brand-dark"
+      }`}
       style={{ boxShadow: "0px 4px 0px 0px rgba(0,190,185,0.4)" }}
     >
-      <Text className="font-lexend-bold text-base text-ink">{label}</Text>
-      <Image source={arrowRight} style={{ width: 19, height: 19 }} contentFit="contain" />
+      {loading ? (
+        <ActivityIndicator color={colors.ink} />
+      ) : (
+        <>
+          <Text className="font-lexend-bold text-base text-ink">{label}</Text>
+          <Image source={arrowRight} style={{ width: 19, height: 19 }} contentFit="contain" />
+        </>
+      )}
     </Pressable>
   );
 }
