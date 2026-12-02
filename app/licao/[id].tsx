@@ -1,18 +1,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "@/components/primary-button";
 import { ProgressBar } from "@/components/progress-bar";
-import { findLesson, LessonLocation } from "@/content";
+import { Exercise, LessonLocation } from "@/content";
 import {
   Answer,
   answerToText,
   CONFIRM_LABEL,
+  correctAnswerToText,
   emptyAnswer,
   EXERCISE_TYPE_LABEL,
   footerHint,
@@ -23,16 +24,55 @@ import { wrongSlots } from "@/features/exercises/drag-blocks";
 import { ExerciseView } from "@/features/exercises/exercise-view";
 import { FeedbackPanel } from "@/features/exercises/feedback-panel";
 import { PromptCard } from "@/features/exercises/prompt-card";
-import { useBackToTrail } from "@/hooks/use-back-to-trail";
 import { visibleStreak } from "@/features/gamification/streak";
+import { useBackToTrail } from "@/hooks/use-back-to-trail";
+import {
+  checkExerciseAnswer,
+  getContentErrorMessage,
+} from "@/services/content/contentService";
+import { findLessonInModules, useContentStore } from "@/store/content-store";
 import { ExerciseResult, useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
 export default function LicaoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const location = findLesson(id);
+  const modules = useContentStore((s) => s.modules);
+  const loading = useContentStore((s) => s.loading);
+  const error = useContentStore((s) => s.error);
+  const hasLoaded = useContentStore((s) => s.hasLoaded);
+  const loadCatalog = useContentStore((s) => s.loadCatalog);
 
-  if (!location) return <LessonNotFound />;
+  useEffect(() => {
+    if (!hasLoaded && !loading) {
+      void loadCatalog();
+    }
+  }, [hasLoaded, loading, loadCatalog]);
+
+  const location = findLessonInModules(modules, id);
+
+  if (loading && modules.length === 0) {
+    return (
+      <View className="flex-1 items-center justify-center gap-3 bg-page px-8">
+        <ActivityIndicator size="large" color={colors.brand} />
+        <Text className="font-lexend text-sm text-ink-soft">
+          Carregando exercícios...
+        </Text>
+      </View>
+    );
+  }
+
+  if (error && modules.length === 0) {
+    return (
+      <LessonConnectionError
+        message={error}
+        onRetry={() => void loadCatalog({ force: true })}
+      />
+    );
+  }
+
+  if (!location || location.lesson.exercises.length === 0) {
+    return <LessonNotFound />;
+  }
   // key: reinicia o player do zero quando a rota muda de lição
   return <LessonPlayer key={location.lesson.id} location={location} />;
 }
@@ -53,7 +93,12 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
   const [answer, setAnswer] = useState<Answer>(() =>
     emptyAnswer(lesson.exercises[0]),
   );
+  const [resolvedExercise, setResolvedExercise] = useState<Exercise | null>(
+    null,
+  );
   const [checked, setChecked] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
   const [results, setResults] = useState<ExerciseResult[]>([]);
   const [dragging, setDragging] = useState(false);
   // Drag-and-drop: a 1ª resposta errada abre uma nova tentativa (estado
@@ -61,44 +106,82 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
   const [retrying, setRetrying] = useState(false);
   const [mistakes, setMistakes] = useState<number[] | null>(null);
 
-  const exercise = lesson.exercises[index];
+  const baseExercise = lesson.exercises[index];
+  const exercise =
+    resolvedExercise?.id === baseExercise.id ? resolvedExercise : baseExercise;
   const total = lesson.exercises.length;
   const isLast = index === total - 1;
   const correct = checked && isAnswerCorrect(exercise, answer);
 
-  const confirm = () => {
-    const isCorrect = isAnswerCorrect(exercise, answer);
+  const confirm = async () => {
+    if (checking) return;
+    setChecking(true);
+    setCheckError(null);
 
-    // Só a 1ª tentativa entra na nota e no XP
-    if (!retrying) {
-      setResults((prev) => [
-        ...prev,
-        {
-          exerciseId: exercise.id,
-          type: exercise.type,
-          correct: isCorrect,
-          answerText: answerToText(exercise, answer),
-        },
-      ]);
-    }
-
-    if (
-      exercise.type === "drag_blocks" &&
+    const isFirstDragAttempt =
+      baseExercise.type === "drag_blocks" &&
       answer.type === "drag_blocks" &&
-      !isCorrect &&
-      !retrying
-    ) {
-      setRetrying(true);
-      setMistakes(wrongSlots(exercise, answer.slots));
-      return;
+      !retrying;
+
+    try {
+      const verification = await checkExerciseAnswer(baseExercise, answer, {
+        reveal: !isFirstDragAttempt,
+      });
+
+      setResolvedExercise(verification.resolvedExercise);
+
+      // Só a 1ª tentativa entra na nota e no XP
+      if (!retrying) {
+        setResults((prev) => [
+          ...prev,
+          {
+            exerciseId: baseExercise.id,
+            type: baseExercise.type,
+            correct: verification.isCorrect,
+            answerText: answerToText(verification.resolvedExercise, answer),
+            correctAnswerText: verification.isCorrect
+              ? answerToText(verification.resolvedExercise, answer)
+              : correctAnswerToText(verification.resolvedExercise),
+          },
+        ]);
+      } else if (baseExercise.type === "drag_blocks") {
+        const resolvedCorrectText = correctAnswerToText(
+          verification.resolvedExercise,
+        );
+        setResults((prev) =>
+          prev.map((item) =>
+            item.exerciseId === baseExercise.id
+              ? { ...item, correctAnswerText: resolvedCorrectText }
+              : item,
+          ),
+        );
+      }
+
+      if (isFirstDragAttempt && !verification.isCorrect) {
+        setRetrying(true);
+        setMistakes(
+          verification.wrongSlots ??
+            (answer.type === "drag_blocks" &&
+            verification.resolvedExercise.type === "drag_blocks"
+              ? wrongSlots(verification.resolvedExercise, answer.slots)
+              : []),
+        );
+        return;
+      }
+
+      setChecked(true);
+    } catch (err) {
+      setCheckError(getContentErrorMessage(err));
+    } finally {
+      setChecking(false);
     }
-    setChecked(true);
   };
 
   const changeAnswer = (next: Answer) => {
     setAnswer(next);
     // Mexeu nos blocos: sai do estado "posição errada" e libera o botão
     setMistakes(null);
+    setCheckError(null);
   };
 
   const next = () => {
@@ -110,7 +193,9 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
     const nextExercise = lesson.exercises[index + 1];
     setIndex(index + 1);
     setAnswer(emptyAnswer(nextExercise));
+    setResolvedExercise(null);
     setChecked(false);
+    setCheckError(null);
     setRetrying(false);
     setMistakes(null);
   };
@@ -191,16 +276,22 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
           className="gap-3 px-6 pt-4"
           style={{ paddingBottom: insets.bottom + 20 }}
         >
-          <Text className="text-center font-lexend text-xs text-ink-soft">
-            {mistakes
-              ? "Ajuste a ordem dos blocos para tentar novamente."
-              : footerHint(answer)}
-          </Text>
+          {checkError ? (
+            <Text className="text-center font-lexend text-xs text-err">
+              {checkError}
+            </Text>
+          ) : (
+            <Text className="text-center font-lexend text-xs text-ink-soft">
+              {mistakes
+                ? "Ajuste a ordem dos blocos para tentar novamente."
+                : footerHint(answer)}
+            </Text>
+          )}
           <PrimaryButton
-            label={CONFIRM_LABEL[exercise.type]}
-            onPress={confirm}
-            disabled={!!mistakes || !isAnswerComplete(answer)}
-            arrow
+            label={checking ? "Verificando..." : CONFIRM_LABEL[exercise.type]}
+            onPress={() => void confirm()}
+            disabled={checking || !!mistakes || !isAnswerComplete(answer)}
+            arrow={!checking}
           />
         </View>
       ) : (
@@ -213,6 +304,37 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
           onContinue={next}
         />
       )}
+    </View>
+  );
+}
+
+function LessonConnectionError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  const goBack = useBackToTrail();
+  return (
+    <View className="flex-1 items-center justify-center gap-4 bg-page px-8">
+      <Ionicons name="cloud-offline-outline" size={36} color={colors.err} />
+      <View className="items-center gap-1">
+        <Text className="text-center font-lexend-bold text-xl text-ink">
+          Sem conexão com o conteúdo
+        </Text>
+        <Text className="text-center font-lexend text-sm text-ink-soft">
+          {message}
+        </Text>
+      </View>
+      <View className="w-full gap-3">
+        <PrimaryButton label="Tentar novamente" onPress={onRetry} />
+        <PrimaryButton
+          label="Voltar para a trilha"
+          variant="secondary"
+          onPress={goBack}
+        />
+      </View>
     </View>
   );
 }

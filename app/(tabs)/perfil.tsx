@@ -5,12 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/logo";
 import { ProgressBar } from "@/components/progress-bar";
-import { modules } from "@/content";
 import { useAuth } from "@/contexts/AuthContext";
 import { levelProgress, levelTitle } from "@/features/gamification/level";
 import { toDateKey, visibleStreak } from "@/features/gamification/streak";
 import { buildTrail } from "@/features/trail/build-trail";
 import { signOut } from "@/services/auth/authService";
+import { useContentStore } from "@/store/content-store";
 import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
@@ -18,6 +18,7 @@ export default function PerfilScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile, user } = useAuth();
+  const modules = useContentStore((s) => s.modules);
 
   const storeDisplayName = useProgressStore((s) => s.displayName);
   const displayName =

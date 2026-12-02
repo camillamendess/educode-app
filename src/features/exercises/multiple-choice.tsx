@@ -27,7 +27,7 @@ export function MultipleChoice({
   const letterOf = (optionIndex: number) => letter(order.indexOf(optionIndex));
 
   let caption = "Escolha uma alternativa";
-  if (checked && choice !== null) {
+  if (checked && choice !== null && exercise.answer !== undefined) {
     caption =
       choice === exercise.answer
         ? `Sua resposta: ${letterOf(choice)} · Correta!`
@@ -41,7 +41,8 @@ export function MultipleChoice({
         {order.map((optionIndex, position) => {
           const option = exercise.options[optionIndex];
           const isSelected = choice === optionIndex;
-          const isAnswer = optionIndex === exercise.answer;
+          const isAnswer =
+            exercise.answer !== undefined && optionIndex === exercise.answer;
 
           let state: "idle" | "selected" | "right" | "wrong" = "idle";
           if (checked) {

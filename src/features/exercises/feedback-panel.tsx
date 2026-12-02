@@ -58,7 +58,7 @@ export function FeedbackPanel({
 
       {!correct && exercise.type === "drag_blocks" && (
         <View className="mb-3">
-          <CodeBlock code={exercise.blocks.join("\n")} />
+          <CodeBlock code={(exercise.orderedBlocks ?? exercise.blocks).join("\n")} />
           <Text className="mt-2 font-lexend text-sm leading-5 text-ink">
             {exercise.explanation}
           </Text>

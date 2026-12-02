@@ -16,6 +16,7 @@ import {
     getProfile,
     UserProfile,
 } from '../services/auth/authService';
+import { useContentStore } from '../store/content-store';
 import { useProgressStore } from '../store/progress-store';
 
 interface AuthContextData {
@@ -40,6 +41,8 @@ export function AuthProvider({ children }: Props) {
 
     const switchUser = useProgressStore((s) => s.switchUser);
     const syncFromProfile = useProgressStore((s) => s.syncFromProfile);
+    const loadCatalog = useContentStore((s) => s.loadCatalog);
+    const clearCatalogMemory = useContentStore((s) => s.clearCatalogMemory);
 
     const mountedRef = useRef(true);
     const authSeqRef = useRef(0);
@@ -90,6 +93,7 @@ export function AuthProvider({ children }: Props) {
                 initializedRef.current = true;
                 setUser(null);
                 setProfile(null);
+                clearCatalogMemory();
                 await switchUser(null);
                 if (mountedRef.current && seq === authSeqRef.current) {
                     setLoading(false);
@@ -104,6 +108,7 @@ export function AuthProvider({ children }: Props) {
             if (sameActiveUser) {
                 setUser(sessionUser);
                 await switchUser(sessionUser.id);
+                void loadCatalog();
                 if (options?.forceProfileReload) {
                     await loadUserProfile(sessionUser, authSeqRef.current);
                 }
@@ -119,7 +124,10 @@ export function AuthProvider({ children }: Props) {
             setUser(sessionUser);
 
             try {
-                await switchUser(sessionUser.id);
+                await Promise.all([
+                    switchUser(sessionUser.id),
+                    loadCatalog(),
+                ]);
                 if (!mountedRef.current || seq !== authSeqRef.current) return;
                 await loadUserProfile(sessionUser, seq);
             } finally {
@@ -128,7 +136,7 @@ export function AuthProvider({ children }: Props) {
                 }
             }
         },
-        [loadUserProfile, switchUser]
+        [clearCatalogMemory, loadCatalog, loadUserProfile, switchUser]
     );
 
     const refreshProfile = useCallback(async () => {

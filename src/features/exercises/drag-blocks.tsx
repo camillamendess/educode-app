@@ -38,8 +38,9 @@ export function wrongSlots(
   exercise: DragBlocksExercise,
   slots: (number | null)[],
 ): number[] {
+  const target = exercise.orderedBlocks ?? exercise.blocks;
   return slots.flatMap((block, i) =>
-    block === null || exercise.blocks[block] !== exercise.blocks[i] ? [i] : [],
+    block === null || exercise.blocks[block] !== target[i] ? [i] : [],
   );
 }
 
@@ -52,7 +53,11 @@ export function DragBlocks({
   onDraggingChange,
 }: Props) {
   // Ordem embaralhada fixa enquanto o exercício estiver na tela
-  const [pool] = useState(() => shuffledIndices(exercise.blocks.length));
+  const [pool] = useState(() =>
+    exercise.preShuffled
+      ? Array.from({ length: exercise.blocks.length }, (_, i) => i)
+      : shuffledIndices(exercise.blocks.length),
+  );
   const [dragSource, setDragSource] = useState<BlockSource | null>(null);
   const [hoverSlot, setHoverSlot] = useState<number | null>(null);
 
@@ -303,8 +308,11 @@ function CorrectionHint({
 }) {
   const firstWrong = mistakes[0];
   const block = slots[firstWrong];
-  const text = block === null ? "" : exercise.blocks[block];
-  const rightLine = exercise.blocks.indexOf(text) + 1;
+  const fallbackText = block === null ? "" : exercise.blocks[block];
+  const targetBlocks = exercise.orderedBlocks ?? exercise.blocks;
+  const text = exercise.correctionHint?.text ?? fallbackText;
+  const rightLine =
+    exercise.correctionHint?.rightLine ?? targetBlocks.indexOf(fallbackText) + 1;
 
   return (
     <View

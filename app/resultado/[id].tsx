@@ -6,10 +6,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "@/components/primary-button";
 import { ProgressBar } from "@/components/progress-bar";
-import { findLesson } from "@/content";
 import { Mascot } from "@/features/auth/mascot";
 import { levelProgress, levelTitle } from "@/features/gamification/level";
 import { useBackToTrail } from "@/hooks/use-back-to-trail";
+import { findLessonInModules, useContentStore } from "@/store/content-store";
 import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
@@ -19,8 +19,9 @@ export default function ResultadoScreen() {
   const insets = useSafeAreaInsets();
   const goBack = useBackToTrail();
 
+  const modules = useContentStore((s) => s.modules);
   const outcome = useProgressStore((s) => s.lastOutcome);
-  const location = findLesson(id);
+  const location = findLessonInModules(modules, id);
 
   // Sem resultado na memória (ex.: página recarregada na web): volta para a Trilha
   if (!outcome || outcome.lessonId !== id || !location) {

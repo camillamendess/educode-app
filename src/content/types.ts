@@ -7,6 +7,8 @@ export type ExerciseType = "multiple_choice" | "fill_blank" | "drag_blocks";
 interface BaseExercise {
   /** Id estável, usado para registrar o progresso (ex.: "m1-l1-e1") */
   id: string;
+  /** UUID primário em public.exercises quando carregado do Supabase */
+  dbId?: string;
   /** Enunciado mostrado ao aluno */
   prompt: string;
   /** Explicação mostrada no feedback, certo ou errado */
@@ -20,8 +22,11 @@ export interface MultipleChoiceExercise extends BaseExercise {
   code?: string;
   /** O app sorteia a ordem na tela, então a correta pode vir em qualquer posição aqui */
   options: string[];
-  /** Índice da alternativa correta em `options` */
-  answer: number;
+  /**
+   * Índice da alternativa correta em `options`.
+   * Quando carregado do Supabase, permanece indefinido até a resposta ser validada no servidor.
+   */
+  answer?: number;
   /** Quando true, as alternativas são exibidas com fonte de código */
   codeOptions?: boolean;
 }
@@ -38,18 +43,27 @@ export interface FillBlankExercise extends BaseExercise {
   options: string[];
   /**
    * Índices de `options`, na ordem em que as lacunas aparecem no código.
-   * A correção compara o texto da peça, então peças repetidas são intercambiáveis.
+   * Quando carregado do Supabase, permanece indefinido até a resposta ser validada no servidor.
    */
-  answers: number[];
+  answers?: number[];
 }
 
 /** Montar: ordenar os blocos de código */
 export interface DragBlocksExercise extends BaseExercise {
   type: "drag_blocks";
-  /** Blocos já na ordem correta. O app embaralha antes de exibir */
+  /** Blocos exibidos ao aluno (embaralhados quando vindos do Supabase) */
   blocks: string[];
   /** Saída esperada no console, exibida como dica do objetivo */
   expectedOutput?: string;
+  /** Indica que `blocks` já veio embaralhado do Supabase */
+  preShuffled?: boolean;
+  /** Ordem correta dos blocos, revelada apenas após finalizar o exercício no servidor */
+  orderedBlocks?: string[];
+  /** Dica da primeira linha errada retornada pelo servidor na 1ª tentativa */
+  correctionHint?: {
+    text: string;
+    rightLine: number;
+  };
 }
 
 export type Exercise =
@@ -59,6 +73,8 @@ export type Exercise =
 
 export interface Lesson {
   id: string;
+  /** UUID primário em public.lessons quando carregado do Supabase */
+  dbId?: string;
   title: string;
   /** O que o aluno vai aprender, em uma frase */
   objective: string;
@@ -69,6 +85,8 @@ export interface Lesson {
 
 export interface ContentModule {
   id: string;
+  /** UUID primário em public.modules quando carregado do Supabase */
+  dbId?: string;
   order: number;
   title: string;
   /** Uma frase sobre o que o módulo ensina (tela de módulo liberado) */

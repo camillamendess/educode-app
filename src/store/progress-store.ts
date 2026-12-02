@@ -6,7 +6,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 
-import { ExerciseType, findLesson, modules } from "@/content";
+import {
+  ExerciseType,
+  findLesson as findStaticLesson,
+  modules as staticModules,
+} from "@/content";
 import { levelFromXp } from "@/features/gamification/level";
 import {
   nextStreak,
@@ -15,6 +19,7 @@ import {
 } from "@/features/gamification/streak";
 import { xpForCorrectAnswer } from "@/features/gamification/xp";
 import { LessonScores, unlockedModuleIds } from "@/features/trail/unlock";
+import { findLessonInModules, useContentStore } from "@/store/content-store";
 
 const STORAGE_KEY_PREFIX = "educode-progress:";
 const STORAGE_VERSION = 1;
@@ -25,6 +30,8 @@ export interface ExerciseResult {
   correct: boolean;
   /** Resposta do aluno em texto, usada na revisão de respostas */
   answerText: string;
+  /** Resposta correta em texto (revelada pelo servidor após confirmação) */
+  correctAnswerText?: string;
 }
 
 export interface LessonOutcome {
@@ -254,7 +261,14 @@ export const useProgressStore = create<ProgressState>()((set, get) => ({
   },
 
   completeLesson: (lessonId, results) => {
-    if (!findLesson(lessonId)) {
+    const loadedModules = useContentStore.getState().modules;
+    const activeModules =
+      loadedModules.length > 0 ? loadedModules : staticModules;
+    const found =
+      findLessonInModules(activeModules, lessonId) ??
+      findStaticLesson(lessonId);
+
+    if (!found) {
       throw new Error(`Lição não encontrada: ${lessonId}`);
     }
 
@@ -277,8 +291,8 @@ export const useProgressStore = create<ProgressState>()((set, get) => ({
       [lessonId]: Math.max(state.lessonScores[lessonId] ?? 0, score),
     };
 
-    const before = unlockedModuleIds(modules, state.lessonScores);
-    const after = unlockedModuleIds(modules, lessonScores);
+    const before = unlockedModuleIds(activeModules, state.lessonScores);
+    const after = unlockedModuleIds(activeModules, lessonScores);
     const unlockedModuleId = after.find((id) => !before.includes(id));
 
     const xp = state.xp + xpGained;
