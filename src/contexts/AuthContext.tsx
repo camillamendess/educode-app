@@ -7,6 +7,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { User } from '@supabase/supabase-js';
 
@@ -16,6 +17,7 @@ import {
     getProfile,
     UserProfile,
 } from '../services/auth/authService';
+import { fetchRemoteProgress } from '../services/progress/progressService';
 import { useContentStore } from '../store/content-store';
 import { useProgressStore } from '../store/progress-store';
 
@@ -41,6 +43,8 @@ export function AuthProvider({ children }: Props) {
 
     const switchUser = useProgressStore((s) => s.switchUser);
     const syncFromProfile = useProgressStore((s) => s.syncFromProfile);
+    const flushPendingSyncs = useProgressStore((s) => s.flushPendingSyncs);
+    const hydrateFromRemote = useProgressStore((s) => s.hydrateFromRemote);
     const loadCatalog = useContentStore((s) => s.loadCatalog);
     const clearCatalogMemory = useContentStore((s) => s.clearCatalogMemory);
 
@@ -78,8 +82,36 @@ export function AuthProvider({ children }: Props) {
                     display_name: fallbackName,
                 });
             }
+
+            try {
+                await flushPendingSyncs();
+                const catalogModules = await loadCatalog();
+                if (
+                    !mountedRef.current ||
+                    expectedSeq !== authSeqRef.current ||
+                    currentUserIdRef.current !== currentUser.id
+                ) {
+                    return;
+                }
+
+                const remote = await fetchRemoteProgress(
+                    currentUser.id,
+                    catalogModules
+                );
+                if (
+                    !mountedRef.current ||
+                    expectedSeq !== authSeqRef.current ||
+                    currentUserIdRef.current !== currentUser.id
+                ) {
+                    return;
+                }
+
+                hydrateFromRemote(remote);
+            } catch (err) {
+                console.warn('Sincronização remota adiada (modo local ativo):', err);
+            }
         },
-        [syncFromProfile]
+        [flushPendingSyncs, hydrateFromRemote, loadCatalog, syncFromProfile]
     );
 
     const applySession = useCallback(
@@ -123,11 +155,12 @@ export function AuthProvider({ children }: Props) {
             setProfile(null);
             setUser(sessionUser);
 
+            // Catálogo em segundo plano: a Trilha mostra o próprio carregamento,
+            // então a splash não fica presa esperando a rede.
+            void loadCatalog();
+
             try {
-                await Promise.all([
-                    switchUser(sessionUser.id),
-                    loadCatalog(),
-                ]);
+                await switchUser(sessionUser.id);
                 if (!mountedRef.current || seq !== authSeqRef.current) return;
                 await loadUserProfile(sessionUser, seq);
             } finally {
@@ -176,6 +209,16 @@ export function AuthProvider({ children }: Props) {
             subscription.unsubscribe();
         };
     }, [applySession]);
+
+    useEffect(() => {
+        if (Platform.OS === 'web') return;
+        const sub = AppState.addEventListener('change', (nextState) => {
+            if (nextState === 'active' && currentUserIdRef.current) {
+                void flushPendingSyncs();
+            }
+        });
+        return () => sub.remove();
+    }, [flushPendingSyncs]);
 
     return (
         <AuthContext.Provider value={{ user, profile, loading, refreshProfile }}>

@@ -5,9 +5,19 @@ import {
   Lesson,
 } from '@/content/types';
 import { Answer, isAnswerCorrect } from '@/features/exercises/answer';
-import { wrongSlots } from '@/features/exercises/drag-blocks';
 
 import { supabase } from '../../lib/supabase';
+
+/** Linhas erradas no drag-and-drop (usado só para conteúdo local, sem dbId) */
+function localWrongSlots(
+    blocks: string[],
+    target: string[],
+    slots: (number | null)[]
+): number[] {
+    return slots.flatMap((block, i) =>
+        block === null || blocks[block] !== target[i] ? [i] : []
+    );
+}
 
 export interface ModuleRow {
   id: string;
@@ -217,7 +227,13 @@ export async function checkExerciseAnswer(
       return {
         isCorrect,
         resolvedExercise: exercise,
-        wrongSlots: isCorrect ? [] : wrongSlots(exercise, answer.slots),
+        wrongSlots: isCorrect
+          ? []
+          : localWrongSlots(
+              exercise.blocks,
+              exercise.orderedBlocks ?? exercise.blocks,
+              answer.slots
+            ),
       };
     }
     return { isCorrect, resolvedExercise: exercise };

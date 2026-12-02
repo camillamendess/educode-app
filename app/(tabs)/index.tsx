@@ -30,11 +30,12 @@ export default function TrilhaScreen() {
   const lastActivityDate = useProgressStore((s) => s.lastActivityDate);
   const lessonScores = useProgressStore((s) => s.lessonScores);
 
+  // Só tenta sozinho uma vez: depois de um erro, o aluno usa "Tentar novamente"
   useEffect(() => {
-    if (!hasLoaded && !contentLoading) {
+    if (!hasLoaded && !contentLoading && !contentError) {
       void loadCatalog();
     }
-  }, [hasLoaded, contentLoading, loadCatalog]);
+  }, [hasLoaded, contentLoading, contentError, loadCatalog]);
 
   const level = levelFromXp(xp);
   const streak = visibleStreak(streakCount, lastActivityDate);

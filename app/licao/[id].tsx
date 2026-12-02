@@ -42,11 +42,12 @@ export default function LicaoScreen() {
   const hasLoaded = useContentStore((s) => s.hasLoaded);
   const loadCatalog = useContentStore((s) => s.loadCatalog);
 
+  // Só tenta sozinho uma vez: depois de um erro, o aluno usa "Tentar novamente"
   useEffect(() => {
-    if (!hasLoaded && !loading) {
+    if (!hasLoaded && !loading && !error) {
       void loadCatalog();
     }
-  }, [hasLoaded, loading, loadCatalog]);
+  }, [hasLoaded, loading, error, loadCatalog]);
 
   const location = findLessonInModules(modules, id);
 
@@ -132,6 +133,16 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
 
       // Só a 1ª tentativa entra na nota e no XP
       if (!retrying) {
+        // Na 1ª tentativa errada do drag-and-drop o servidor ainda não revela
+        // a ordem certa; ela é preenchida quando o aluno confirma de novo.
+        const answerHidden = isFirstDragAttempt && !verification.isCorrect;
+        const submittedAnswer =
+          answer.type === "multiple_choice"
+            ? { choice: answer.choice }
+            : answer.type === "fill_blank"
+              ? { filled: answer.filled }
+              : { slots: answer.slots };
+
         setResults((prev) => [
           ...prev,
           {
@@ -139,9 +150,12 @@ function LessonPlayer({ location }: { location: LessonLocation }) {
             type: baseExercise.type,
             correct: verification.isCorrect,
             answerText: answerToText(verification.resolvedExercise, answer),
-            correctAnswerText: verification.isCorrect
-              ? answerToText(verification.resolvedExercise, answer)
-              : correctAnswerToText(verification.resolvedExercise),
+            correctAnswerText: answerHidden
+              ? undefined
+              : verification.isCorrect
+                ? answerToText(verification.resolvedExercise, answer)
+                : correctAnswerToText(verification.resolvedExercise),
+            submittedAnswer,
           },
         ]);
       } else if (baseExercise.type === "drag_blocks") {

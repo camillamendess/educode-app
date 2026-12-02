@@ -19,6 +19,12 @@ import {
 } from "@/features/gamification/streak";
 import { xpForCorrectAnswer } from "@/features/gamification/xp";
 import { LessonScores, unlockedModuleIds } from "@/features/trail/unlock";
+import {
+  isRecoverableSyncError,
+  RemoteUserProgress,
+  submitLessonCompletion,
+  SubmittedExerciseAnswer,
+} from "@/services/progress/progressService";
 import { findLessonInModules, useContentStore } from "@/store/content-store";
 
 const STORAGE_KEY_PREFIX = "educode-progress:";
@@ -32,6 +38,16 @@ export interface ExerciseResult {
   answerText: string;
   /** Resposta correta em texto (revelada pelo servidor após confirmação) */
   correctAnswerText?: string;
+  /** Payload estruturado da 1ª tentativa para envio seguro à RPC complete_lesson */
+  submittedAnswer?: Record<string, unknown>;
+}
+
+export interface PendingLessonSync {
+  attemptId: string;
+  lessonId: string;
+  lessonDbId: string;
+  answers: SubmittedExerciseAnswer[];
+  createdAt: number;
 }
 
 export interface LessonOutcome {
@@ -61,6 +77,8 @@ interface PersistedProgress {
   completedExerciseIds: string[];
   /** Melhor percentual de acerto por lição */
   lessonScores: LessonScores;
+  /** Conclusões de lição aguardando sincronização com o Supabase (offline/retry) */
+  pendingSyncs: PendingLessonSync[];
 }
 
 interface StoredEnvelope {
@@ -85,6 +103,8 @@ interface ProgressState extends PersistedProgress {
     lessonId: string,
     results: ExerciseResult[],
   ) => LessonOutcome;
+  flushPendingSyncs: () => Promise<void>;
+  hydrateFromRemote: (remote: RemoteUserProgress) => void;
   syncFromProfile: (profile: {
     id: string;
     display_name: string;
@@ -102,7 +122,20 @@ const initialProgress: PersistedProgress = {
   lastActivityDate: null,
   completedExerciseIds: [],
   lessonScores: {},
+  pendingSyncs: [],
 };
+
+function generateUuidV4(): string {
+  const cryptoObj = globalThis.crypto as { randomUUID?: () => string } | undefined;
+  if (typeof cryptoObj?.randomUUID === "function") {
+    return cryptoObj.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 function storageKeyForUser(userId: string): string {
   return `${STORAGE_KEY_PREFIX}${userId}`;
@@ -116,7 +149,23 @@ function extractPersistedProgress(state: ProgressState): PersistedProgress {
     lastActivityDate: state.lastActivityDate,
     completedExerciseIds: state.completedExerciseIds,
     lessonScores: state.lessonScores,
+    pendingSyncs: state.pendingSyncs,
   };
+}
+
+function sanitizePendingSyncs(value: unknown): PendingLessonSync[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is PendingLessonSync => {
+    if (!item || typeof item !== "object") return false;
+    const candidate = item as Partial<PendingLessonSync>;
+    return (
+      typeof candidate.attemptId === "string" &&
+      typeof candidate.lessonId === "string" &&
+      typeof candidate.lessonDbId === "string" &&
+      Array.isArray(candidate.answers) &&
+      typeof candidate.createdAt === "number"
+    );
+  });
 }
 
 function sanitizeLessonScores(value: unknown): LessonScores {
@@ -169,6 +218,7 @@ function parseStoredProgress(raw: string | null): PersistedProgress {
           )
         : [],
       lessonScores: sanitizeLessonScores(candidate.lessonScores),
+      pendingSyncs: sanitizePendingSyncs(candidate.pendingSyncs),
     };
   } catch {
     return { ...initialProgress };
@@ -194,6 +244,7 @@ async function saveProgressForUser(
 }
 
 let inFlightHydration: { userId: string; promise: Promise<void> } | null = null;
+let inFlightSync: { userId: string; promise: Promise<void> } | null = null;
 
 export const useProgressStore = create<ProgressState>()((set, get) => ({
   activeUserId: null,
@@ -316,6 +367,38 @@ export const useProgressStore = create<ProgressState>()((set, get) => ({
     };
 
     const completedExerciseIds = [...completed];
+    let pendingSyncs = state.pendingSyncs;
+
+    if (found.lesson.dbId && state.activeUserId) {
+      const exerciseDbIdBySlug = new Map<string, string>();
+      for (const ex of found.lesson.exercises) {
+        if (ex.dbId) exerciseDbIdBySlug.set(ex.id, ex.dbId);
+      }
+
+      const answers: SubmittedExerciseAnswer[] = results
+        .map((r) => {
+          const exDbId = exerciseDbIdBySlug.get(r.exerciseId);
+          if (!exDbId || !r.submittedAnswer) return null;
+          return {
+            exercise_id: exDbId,
+            submitted: r.submittedAnswer,
+          };
+        })
+        .filter((a): a is SubmittedExerciseAnswer => a !== null);
+
+      if (answers.length === results.length && results.length > 0) {
+        pendingSyncs = [
+          ...state.pendingSyncs,
+          {
+            attemptId: generateUuidV4(),
+            lessonId,
+            lessonDbId: found.lesson.dbId,
+            answers,
+            createdAt: Date.now(),
+          },
+        ];
+      }
+    }
 
     set({
       xp,
@@ -323,6 +406,7 @@ export const useProgressStore = create<ProgressState>()((set, get) => ({
       lastActivityDate,
       completedExerciseIds,
       lessonScores,
+      pendingSyncs,
       lastOutcome: outcome,
     });
 
@@ -334,10 +418,162 @@ export const useProgressStore = create<ProgressState>()((set, get) => ({
         lastActivityDate,
         completedExerciseIds,
         lessonScores,
+        pendingSyncs,
       });
+
+      if (pendingSyncs.length > 0) {
+        void get().flushPendingSyncs();
+      }
     }
 
     return outcome;
+  },
+
+  flushPendingSyncs: async () => {
+    const initial = get();
+    const targetUserId = initial.activeUserId;
+    if (!targetUserId || !initial.isHydrated || initial.pendingSyncs.length === 0) {
+      return;
+    }
+
+    if (inFlightSync?.userId === targetUserId) {
+      return inFlightSync.promise;
+    }
+
+    const syncTask = (async () => {
+      while (true) {
+        const current = get();
+        if (
+          current.activeUserId !== targetUserId ||
+          !current.isHydrated ||
+          current.pendingSyncs.length === 0
+        ) {
+          break;
+        }
+
+        const item = current.pendingSyncs[0];
+        try {
+          const res = await submitLessonCompletion({
+            attemptId: item.attemptId,
+            lessonDbId: item.lessonDbId,
+            answers: item.answers,
+          });
+
+          const latest = get();
+          if (latest.activeUserId !== targetUserId) break;
+
+          const remaining = latest.pendingSyncs.filter(
+            (p) => p.attemptId !== item.attemptId,
+          );
+
+          // Reconcilia XP e streak com os valores confirmados pelo servidor
+          // quando não restam itens locais pendentes na fila.
+          const nextXp = remaining.length === 0 ? res.xpTotal : latest.xp;
+          const nextStreakVal =
+            remaining.length === 0 ? res.streakCount : latest.streak;
+          const nextDate =
+            remaining.length === 0
+              ? (res.lastActivityDate ?? latest.lastActivityDate)
+              : latest.lastActivityDate;
+
+          set({
+            pendingSyncs: remaining,
+            xp: nextXp,
+            streak: nextStreakVal,
+            lastActivityDate: nextDate,
+          });
+
+          await saveProgressForUser(targetUserId, {
+            ...extractPersistedProgress(get()),
+            pendingSyncs: remaining,
+            xp: nextXp,
+            streak: nextStreakVal,
+            lastActivityDate: nextDate,
+          });
+        } catch (err) {
+          if (isRecoverableSyncError(err)) {
+            // Sem conexão no momento: mantém o item na fila para tentar depois
+            break;
+          }
+
+          console.warn("Erro definitivo ao sincronizar lição:", err);
+          const latest = get();
+          if (latest.activeUserId !== targetUserId) break;
+
+          const remaining = latest.pendingSyncs.filter(
+            (p) => p.attemptId !== item.attemptId,
+          );
+          set({ pendingSyncs: remaining });
+          await saveProgressForUser(targetUserId, {
+            ...extractPersistedProgress(get()),
+            pendingSyncs: remaining,
+          });
+        }
+      }
+    })().finally(() => {
+      if (inFlightSync?.userId === targetUserId) {
+        inFlightSync = null;
+      }
+    });
+
+    inFlightSync = { userId: targetUserId, promise: syncTask };
+    return syncTask;
+  },
+
+  hydrateFromRemote: (remote) => {
+    const state = get();
+    if (
+      !state.activeUserId ||
+      state.activeUserId !== remote.userId ||
+      !state.isHydrated
+    ) {
+      return;
+    }
+
+    if (state.pendingSyncs.length === 0) {
+      const nextState: PersistedProgress = {
+        displayName: remote.displayName || state.displayName,
+        xp: remote.xp,
+        streak: remote.streak,
+        lastActivityDate: remote.lastActivityDate,
+        completedExerciseIds: remote.completedExerciseIds,
+        lessonScores: remote.lessonScores,
+        pendingSyncs: [],
+      };
+
+      set(nextState);
+      void saveProgressForUser(state.activeUserId, nextState);
+      return;
+    }
+
+    // Se houver lições offline na fila aguardando envio, mescla com o remoto
+    // sem perder o progresso local pendente.
+    const mergedScores: LessonScores = { ...remote.lessonScores };
+    for (const [lessonId, localScore] of Object.entries(state.lessonScores)) {
+      mergedScores[lessonId] = Math.max(mergedScores[lessonId] ?? 0, localScore);
+    }
+
+    const mergedCompleted = [
+      ...new Set([...remote.completedExerciseIds, ...state.completedExerciseIds]),
+    ];
+
+    const mergedState: PersistedProgress = {
+      displayName: remote.displayName || state.displayName,
+      xp: Math.max(state.xp, remote.xp),
+      streak: Math.max(state.streak, remote.streak),
+      lastActivityDate:
+        remote.lastActivityDate &&
+        (!state.lastActivityDate ||
+          remote.lastActivityDate > state.lastActivityDate)
+          ? remote.lastActivityDate
+          : state.lastActivityDate,
+      completedExerciseIds: mergedCompleted,
+      lessonScores: mergedScores,
+      pendingSyncs: state.pendingSyncs,
+    };
+
+    set(mergedState);
+    void saveProgressForUser(state.activeUserId, mergedState);
   },
 
   syncFromProfile: (profile) => {
