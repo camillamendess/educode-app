@@ -4,6 +4,7 @@ import {
     useCallback,
     useContext,
     useEffect,
+    useRef,
     useState,
 } from 'react';
 
@@ -36,15 +37,17 @@ export function AuthProvider({ children }: Props) {
     const [user, setUser] = useState<User | null>(null);
     const [profile, setProfile] = useState<UserProfile | null>(null);
     const [loading, setLoading] = useState(true);
+
+    const switchUser = useProgressStore((s) => s.switchUser);
     const syncFromProfile = useProgressStore((s) => s.syncFromProfile);
 
-    const loadUserProfile = useCallback(
-        async (currentUser: User | null) => {
-            if (!currentUser) {
-                setProfile(null);
-                return;
-            }
+    const mountedRef = useRef(true);
+    const authSeqRef = useRef(0);
+    const currentUserIdRef = useRef<string | null>(null);
+    const initializedRef = useRef(false);
 
+    const loadUserProfile = useCallback(
+        async (currentUser: User, expectedSeq: number) => {
             const fallbackName =
                 (currentUser.user_metadata?.display_name as string | undefined) ||
                 currentUser.email?.split('@')[0] ||
@@ -55,48 +58,116 @@ export function AuthProvider({ children }: Props) {
                 data = await ensureProfile(currentUser.id, fallbackName);
             }
 
+            if (
+                !mountedRef.current ||
+                expectedSeq !== authSeqRef.current ||
+                currentUserIdRef.current !== currentUser.id
+            ) {
+                return;
+            }
+
             if (data) {
                 setProfile(data);
                 syncFromProfile(data);
             } else {
-                syncFromProfile({ display_name: fallbackName });
+                syncFromProfile({
+                    id: currentUser.id,
+                    display_name: fallbackName,
+                });
             }
         },
         [syncFromProfile]
     );
 
+    const applySession = useCallback(
+        async (
+            sessionUser: User | null,
+            options?: { forceProfileReload?: boolean }
+        ) => {
+            if (!sessionUser) {
+                const seq = ++authSeqRef.current;
+                currentUserIdRef.current = null;
+                initializedRef.current = true;
+                setUser(null);
+                setProfile(null);
+                await switchUser(null);
+                if (mountedRef.current && seq === authSeqRef.current) {
+                    setLoading(false);
+                }
+                return;
+            }
+
+            const sameActiveUser =
+                initializedRef.current &&
+                currentUserIdRef.current === sessionUser.id;
+
+            if (sameActiveUser) {
+                setUser(sessionUser);
+                await switchUser(sessionUser.id);
+                if (options?.forceProfileReload) {
+                    await loadUserProfile(sessionUser, authSeqRef.current);
+                }
+                return;
+            }
+
+            const seq = ++authSeqRef.current;
+            currentUserIdRef.current = sessionUser.id;
+            initializedRef.current = true;
+
+            setLoading(true);
+            setProfile(null);
+            setUser(sessionUser);
+
+            try {
+                await switchUser(sessionUser.id);
+                if (!mountedRef.current || seq !== authSeqRef.current) return;
+                await loadUserProfile(sessionUser, seq);
+            } finally {
+                if (mountedRef.current && seq === authSeqRef.current) {
+                    setLoading(false);
+                }
+            }
+        },
+        [loadUserProfile, switchUser]
+    );
+
     const refreshProfile = useCallback(async () => {
-        await loadUserProfile(user);
-    }, [loadUserProfile, user]);
+        if (!user) return;
+        await switchUser(user.id);
+        await loadUserProfile(user, authSeqRef.current);
+    }, [loadUserProfile, switchUser, user]);
 
     useEffect(() => {
-        let mounted = true;
+        mountedRef.current = true;
 
         supabase.auth
             .getSession()
-            .then(async ({ data: { session }, error }) => {
-                if (!mounted) return;
+            .then(({ data: { session }, error }) => {
+                if (!mountedRef.current) return;
                 const sessionUser = error ? null : (session?.user ?? null);
-                setUser(sessionUser);
-                await loadUserProfile(sessionUser);
+                return applySession(sessionUser);
             })
-            .finally(() => {
-                if (mounted) setLoading(false);
+            .catch(() => {
+                if (mountedRef.current) {
+                    void applySession(null);
+                }
             });
 
         const {
             data: { subscription },
-        } = supabase.auth.onAuthStateChange((_event, session) => {
+        } = supabase.auth.onAuthStateChange((event, session) => {
+            if (!mountedRef.current) return;
             const sessionUser = session?.user ?? null;
-            setUser(sessionUser);
-            loadUserProfile(sessionUser);
+            void applySession(sessionUser, {
+                forceProfileReload: event === 'USER_UPDATED',
+            });
         });
 
         return () => {
-            mounted = false;
+            mountedRef.current = false;
             subscription.unsubscribe();
         };
-    }, [loadUserProfile]);
+    }, [applySession]);
 
     return (
         <AuthContext.Provider value={{ user, profile, loading, refreshProfile }}>

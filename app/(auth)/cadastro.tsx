@@ -21,6 +21,7 @@ export default function CadastroScreen() {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
   const [loading, setLoading] = useState(false);
+  const switchUser = useProgressStore((s) => s.switchUser);
   const syncFromProfile = useProgressStore((s) => s.syncFromProfile);
 
   const submit = async () => {
@@ -41,8 +42,11 @@ export default function CadastroScreen() {
     setTermsError(false);
     setLoading(true);
     try {
-      await signUp(name, email, password);
-      syncFromProfile({ display_name: name.trim() });
+      const { user: createdUser } = await signUp(name, email, password);
+      if (createdUser) {
+        await switchUser(createdUser.id);
+        syncFromProfile({ id: createdUser.id, display_name: name.trim() });
+      }
       router.replace("/");
     } catch (err) {
       setError(getAuthErrorMessage(err));

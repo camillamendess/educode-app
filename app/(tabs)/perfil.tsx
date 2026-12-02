@@ -29,6 +29,7 @@ export default function PerfilScreen() {
   const lastActivityDate = useProgressStore((s) => s.lastActivityDate);
   const lessonScores = useProgressStore((s) => s.lessonScores);
   const resetProgress = useProgressStore((s) => s.resetProgress);
+  const switchUser = useProgressStore((s) => s.switchUser);
 
   const progress = levelProgress(xp);
   const streak = visibleStreak(streakCount, lastActivityDate);
@@ -57,6 +58,7 @@ export default function PerfilScreen() {
   const handleSignOut = async () => {
     try {
       await signOut();
+      await switchUser(null);
       router.replace("/login");
     } catch {
       Alert.alert("Erro", "Não foi possível sair da conta. Tente novamente.");
