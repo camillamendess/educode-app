@@ -60,9 +60,17 @@ export function AuthProvider({ children }: Props) {
                 currentUser.email?.split('@')[0] ||
                 'Estudante';
 
+            const termsAcceptedAt = currentUser.user_metadata?.terms_accepted_at as
+                | string
+                | undefined;
+
             let data = await getProfile(currentUser.id);
             if (!data) {
-                data = await ensureProfile(currentUser.id, fallbackName);
+                data = await ensureProfile(
+                    currentUser.id,
+                    fallbackName,
+                    termsAcceptedAt
+                );
             }
 
             if (

@@ -9,6 +9,7 @@ export interface UserProfile {
     streak_count: number;
     last_activity_date: string | null;
     timezone: string;
+    terms_accepted_at?: string | null;
 }
 
 export async function getProfile(userId: string): Promise<UserProfile | null> {
@@ -28,22 +29,38 @@ export async function getProfile(userId: string): Promise<UserProfile | null> {
 
 export async function ensureProfile(
     userId: string,
-    displayName: string
+    displayName: string,
+    termsAcceptedAt?: string | null
 ): Promise<UserProfile | null> {
     const existing = await getProfile(userId);
     if (existing) return existing;
 
-    const { data, error } = await supabase
+    const payload: {
+        id: string;
+        display_name: string;
+        terms_accepted_at?: string;
+    } = {
+        id: userId,
+        display_name: displayName,
+        ...(termsAcceptedAt ? { terms_accepted_at: termsAcceptedAt } : {}),
+    };
+
+    let { data, error } = await supabase
         .from('profiles')
-        .upsert(
-            {
-                id: userId,
-                display_name: displayName,
-            },
-            { onConflict: 'id' }
-        )
+        .upsert(payload, { onConflict: 'id' })
         .select('id, display_name, xp_total, streak_count, last_activity_date, timezone')
         .maybeSingle();
+
+    // Fallback caso a migration de terms_accepted_at ainda não tenha sido aplicada no banco remoto
+    if (error && termsAcceptedAt && error.code === '42703') {
+        const retry = await supabase
+            .from('profiles')
+            .upsert({ id: userId, display_name: displayName }, { onConflict: 'id' })
+            .select('id, display_name, xp_total, streak_count, last_activity_date, timezone')
+            .maybeSingle();
+        data = retry.data;
+        error = retry.error;
+    }
 
     if (error) {
         console.warn('Não foi possível criar/atualizar perfil:', error.message);
@@ -56,15 +73,19 @@ export async function ensureProfile(
 export async function signUp(
     displayName: string,
     email: string,
-    password: string
+    password: string,
+    acceptedTerms = false
 ) {
     const trimmedName = displayName.trim();
+    const termsAcceptedAt = acceptedTerms ? new Date().toISOString() : undefined;
+
     const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
             data: {
                 display_name: trimmedName,
+                ...(termsAcceptedAt ? { terms_accepted_at: termsAcceptedAt } : {}),
             },
         },
     });
@@ -72,7 +93,7 @@ export async function signUp(
     if (error) throw error;
 
     if (data.user) {
-        await ensureProfile(data.user.id, trimmedName);
+        await ensureProfile(data.user.id, trimmedName, termsAcceptedAt);
     }
 
     return data;

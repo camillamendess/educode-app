@@ -42,7 +42,12 @@ export default function CadastroScreen() {
     setTermsError(false);
     setLoading(true);
     try {
-      const { user: createdUser } = await signUp(name, email, password);
+      const { user: createdUser } = await signUp(
+        name,
+        email,
+        password,
+        acceptedTerms,
+      );
       if (createdUser) {
         await switchUser(createdUser.id);
         syncFromProfile({ id: createdUser.id, display_name: name.trim() });
