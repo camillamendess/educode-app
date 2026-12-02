@@ -166,7 +166,9 @@ export default function ResultadoScreen() {
         <PrimaryButton
           label="Revisar respostas"
           variant="secondary"
-          onPress={() => router.push(`/revisao/${id}`)}
+          onPress={() =>
+            router.push({ pathname: "/revisao/[id]", params: { id } })
+          }
         />
       </View>
     </View>
