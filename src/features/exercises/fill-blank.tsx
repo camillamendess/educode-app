@@ -47,9 +47,11 @@ export function FillBlank({ exercise, filled, onChange, checked }: Props) {
 
   const isBlankCorrect = (blank: number) => {
     const got = filled[blank];
+    const expectedIndex = exercise.answers?.[blank];
     return (
       got != null &&
-      exercise.options[got] === exercise.options[exercise.answers[blank]]
+      expectedIndex !== undefined &&
+      exercise.options[got] === exercise.options[expectedIndex]
     );
   };
 

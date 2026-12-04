@@ -5,23 +5,32 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/logo";
 import { ProgressBar } from "@/components/progress-bar";
-import { modules } from "@/content";
+import { useAuth } from "@/contexts/AuthContext";
 import { levelProgress, levelTitle } from "@/features/gamification/level";
 import { toDateKey, visibleStreak } from "@/features/gamification/streak";
 import { buildTrail } from "@/features/trail/build-trail";
+import { signOut } from "@/services/auth/authService";
+import { useContentStore } from "@/store/content-store";
 import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
 export default function PerfilScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { profile, user } = useAuth();
+  const modules = useContentStore((s) => s.modules);
 
-  const displayName = useProgressStore((s) => s.displayName);
+  const storeDisplayName = useProgressStore((s) => s.displayName);
+  const displayName =
+    profile?.display_name ||
+    (user?.user_metadata?.display_name as string | undefined) ||
+    storeDisplayName;
   const xp = useProgressStore((s) => s.xp);
   const streakCount = useProgressStore((s) => s.streak);
   const lastActivityDate = useProgressStore((s) => s.lastActivityDate);
   const lessonScores = useProgressStore((s) => s.lessonScores);
   const resetProgress = useProgressStore((s) => s.resetProgress);
+  const switchUser = useProgressStore((s) => s.switchUser);
 
   const progress = levelProgress(xp);
   const streak = visibleStreak(streakCount, lastActivityDate);
@@ -44,6 +53,29 @@ export default function PerfilScreen() {
     Alert.alert("Reiniciar progresso?", message, [
       { text: "Cancelar", style: "cancel" },
       { text: "Reiniciar", style: "destructive", onPress: resetProgress },
+    ]);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      await switchUser(null);
+      router.replace("/login");
+    } catch {
+      Alert.alert("Erro", "Não foi possível sair da conta. Tente novamente.");
+    }
+  };
+
+  const confirmSignOut = () => {
+    if (Platform.OS === "web") {
+      if (globalThis.confirm?.("Deseja realmente sair da sua conta?")) {
+        handleSignOut();
+      }
+      return;
+    }
+    Alert.alert("Sair da conta?", "Você precisará entrar novamente para acessar sua trilha.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Sair", style: "destructive", onPress: handleSignOut },
     ]);
   };
 
@@ -183,6 +215,19 @@ export default function PerfilScreen() {
           </View>
         </Pressable>
       )}
+
+      {/* Botão de Sair da conta */}
+      <Pressable
+        onPress={confirmSignOut}
+        accessibilityRole="button"
+        accessibilityLabel="Sair da conta"
+        className="h-[52px] flex-row items-center justify-center gap-2 rounded-[14px] border border-brand-soft bg-white active:bg-brand-tint"
+      >
+        <Ionicons name="log-out-outline" size={20} color={colors.err} />
+        <Text className="font-lexend-bold text-base text-err">
+          Sair da conta
+        </Text>
+      </Pressable>
 
       {/* Fora do Figma: útil para testes e apresentações */}
       <Pressable

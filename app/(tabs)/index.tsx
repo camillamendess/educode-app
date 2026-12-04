@@ -1,14 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/logo";
-import { modules } from "@/content";
+import { PrimaryButton } from "@/components/primary-button";
 import { levelFromXp, levelTitle } from "@/features/gamification/level";
 import { visibleStreak } from "@/features/gamification/streak";
 import { buildTrail } from "@/features/trail/build-trail";
 import { ModuleCard } from "@/features/trail/module-card";
+import { useContentStore } from "@/store/content-store";
 import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
@@ -16,11 +18,24 @@ export default function TrilhaScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const modules = useContentStore((s) => s.modules);
+  const contentLoading = useContentStore((s) => s.loading);
+  const contentError = useContentStore((s) => s.error);
+  const hasLoaded = useContentStore((s) => s.hasLoaded);
+  const loadCatalog = useContentStore((s) => s.loadCatalog);
+
   const displayName = useProgressStore((s) => s.displayName);
   const xp = useProgressStore((s) => s.xp);
   const streakCount = useProgressStore((s) => s.streak);
   const lastActivityDate = useProgressStore((s) => s.lastActivityDate);
   const lessonScores = useProgressStore((s) => s.lessonScores);
+
+  // Só tenta sozinho uma vez: depois de um erro, o aluno usa "Tentar novamente"
+  useEffect(() => {
+    if (!hasLoaded && !contentLoading && !contentError) {
+      void loadCatalog();
+    }
+  }, [hasLoaded, contentLoading, contentError, loadCatalog]);
 
   const level = levelFromXp(xp);
   const streak = visibleStreak(streakCount, lastActivityDate);
@@ -76,13 +91,42 @@ export default function TrilhaScreen() {
           Um novo passo no código a cada dia.
         </Text>
 
-        {trail.map((module) => (
-          <ModuleCard
-            key={module.id}
-            module={module}
-            onOpenLesson={openLesson}
-          />
-        ))}
+        {contentLoading && modules.length === 0 ? (
+          <View className="items-center justify-center gap-3 rounded-3xl bg-white p-8">
+            <ActivityIndicator size="large" color={colors.brand} />
+            <Text className="text-center font-lexend text-sm text-ink-soft">
+              Carregando sua trilha...
+            </Text>
+          </View>
+        ) : contentError && modules.length === 0 ? (
+          <View className="items-center gap-4 rounded-3xl bg-white p-6">
+            <Ionicons
+              name="cloud-offline-outline"
+              size={32}
+              color={colors.err}
+            />
+            <View className="items-center gap-1">
+              <Text className="text-center font-lexend-bold text-base text-ink">
+                Não foi possível carregar os módulos
+              </Text>
+              <Text className="text-center font-lexend text-sm text-ink-soft">
+                {contentError}
+              </Text>
+            </View>
+            <PrimaryButton
+              label="Tentar novamente"
+              onPress={() => void loadCatalog({ force: true })}
+            />
+          </View>
+        ) : (
+          trail.map((module) => (
+            <ModuleCard
+              key={module.id}
+              module={module}
+              onOpenLesson={openLesson}
+            />
+          ))
+        )}
       </ScrollView>
     </View>
   );

@@ -75,16 +75,18 @@ export function isAnswerComplete(answer: Answer): boolean {
 
 export function isAnswerCorrect(exercise: Exercise, answer: Answer): boolean {
   if (exercise.type === "multiple_choice" && answer.type === "multiple_choice") {
-    return answer.choice === exercise.answer;
+    return exercise.answer !== undefined && answer.choice === exercise.answer;
   }
   if (exercise.type === "fill_blank" && answer.type === "fill_blank") {
+    if (!exercise.answers) return false;
     return exercise.answers.every((expected, i) => {
       const got = answer.filled[i];
       return got != null && exercise.options[got] === exercise.options[expected];
     });
   }
   if (exercise.type === "drag_blocks" && answer.type === "drag_blocks") {
-    return exercise.blocks.every((expected, i) => {
+    const target = exercise.orderedBlocks ?? exercise.blocks;
+    return target.every((expected, i) => {
       const got = answer.slots[i];
       return got != null && exercise.blocks[got] === expected;
     });
@@ -118,6 +120,7 @@ export function footerHint(answer: Answer): string {
 export function correctAnswerText(exercise: Exercise, answer: Answer): string {
   switch (exercise.type) {
     case "multiple_choice": {
+      if (exercise.answer === undefined) return "";
       const position =
         answer.type === "multiple_choice"
           ? answer.order.indexOf(exercise.answer)
@@ -125,6 +128,7 @@ export function correctAnswerText(exercise: Exercise, answer: Answer): string {
       return `A correta é ${letter(position)} · ${exercise.options[exercise.answer]}.`;
     }
     case "fill_blank":
+      if (!exercise.answers) return "";
       return `Resposta certa: ${exercise.answers
         .map((i) => exercise.options[i])
         .join("  ")}.`;
@@ -181,13 +185,15 @@ export function answerToText(exercise: Exercise, answer: Answer): string {
 export function correctAnswerToText(exercise: Exercise): string {
   switch (exercise.type) {
     case "multiple_choice":
-      return exercise.options[exercise.answer];
+      return exercise.answer !== undefined
+        ? (exercise.options[exercise.answer] ?? "")
+        : "";
     case "fill_blank":
       return fillCode(
         exercise.code,
-        exercise.answers.map((i) => exercise.options[i]),
+        (exercise.answers ?? []).map((i) => exercise.options[i]),
       );
     case "drag_blocks":
-      return exercise.blocks.join("\n");
+      return (exercise.orderedBlocks ?? exercise.blocks).join("\n");
   }
 }

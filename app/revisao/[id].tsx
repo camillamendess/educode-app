@@ -5,11 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CodeBlock } from "@/components/code-block";
 import { PrimaryButton } from "@/components/primary-button";
-import { Exercise, findLesson } from "@/content";
+import { Exercise } from "@/content";
 import {
   correctAnswerToText,
   EXERCISE_TYPE_LABEL,
 } from "@/features/exercises/answer";
+import { findLessonInModules, useContentStore } from "@/store/content-store";
 import { ExerciseResult, useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
@@ -19,8 +20,9 @@ export default function RevisaoScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
+  const modules = useContentStore((s) => s.modules);
   const outcome = useProgressStore((s) => s.lastOutcome);
-  const location = findLesson(id);
+  const location = findLessonInModules(modules, id);
 
   if (!outcome || outcome.lessonId !== id || !location) {
     return <Redirect href="/" />;
@@ -136,7 +138,7 @@ function ReviewCard({
       {!correct && (
         <Answer
           label="Resposta certa"
-          text={correctAnswerToText(exercise)}
+          text={result?.correctAnswerText ?? correctAnswerToText(exercise)}
           code={isCode}
         />
       )}

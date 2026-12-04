@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -34,7 +34,7 @@ interface Props {
  * - arrastando: ciano, inclinado -3°, com sombra e o ícone da mão;
  * - errado: fundo rosado, borda vinho e o ícone ⓧ à direita.
  *
- * Arrastar usa o hook usePanGesture da Gesture Handler 3 (ativa depois de
+ * Arrastar usa Gesture.Pan() da Gesture Handler 2 (ativa depois de
  * segurar 150 ms). Tocar usa um Pressable comum e é a alternativa acessível.
  */
 export function DraggableBlock({
@@ -55,33 +55,32 @@ export function DraggableBlock({
   const dragged = useSharedValue(false);
   const [dragging, setDragging] = useState(false);
 
-  const pan = usePanGesture({
-    enabled: !disabled,
-    activateAfterLongPress: 150,
+  const pan = Gesture.Pan()
+    .enabled(!disabled)
+    .activateAfterLongPress(150)
     // Callbacks no thread de JS: simplifica a integração com o estado do React
-    runOnJS: true,
-    onActivate: () => {
+    .runOnJS(true)
+    .onStart(() => {
       dragged.set(true);
       lifted.set(1);
       setDragging(true);
       onDragStart(source);
-    },
-    onUpdate: (e) => {
+    })
+    .onUpdate((e) => {
       tx.set(e.translationX);
       ty.set(e.translationY);
       onDragMove(e.absoluteX, e.absoluteY);
-    },
-    onDeactivate: (e) => {
-      if (e.canceled) onDragCancel();
+    })
+    .onEnd((e, success) => {
+      if (!success) onDragCancel();
       else onDrop(source, e.absoluteX, e.absoluteY);
-    },
-    onFinalize: () => {
+    })
+    .onFinalize(() => {
       lifted.set(0);
       setDragging(false);
       tx.set(withTiming(0, { duration: 180 }));
       ty.set(withTiming(0, { duration: 180 }));
-    },
-  });
+    });
 
   const handlePress = () => {
     if (dragged.get()) {

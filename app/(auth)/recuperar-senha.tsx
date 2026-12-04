@@ -8,6 +8,7 @@ import { AuthButton } from "@/features/auth/buttons";
 import { Mascot } from "@/features/auth/mascot";
 import { AuthScreen } from "@/features/auth/screen";
 import { TextField } from "@/features/auth/text-field";
+import { getAuthErrorMessage, resetPassword } from "@/services/auth/authService";
 import { colors } from "@/theme/colors";
 
 const mail = require("@/../assets/images/auth/icon-mail.svg");
@@ -21,6 +22,7 @@ export default function RecuperarSenhaScreen() {
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [loading, setLoading] = useState(false);
 
   // Contagem regressiva do botão "Reenviar link"
   useEffect(() => {
@@ -29,10 +31,18 @@ export default function RecuperarSenhaScreen() {
     return () => clearTimeout(timer);
   }, [cooldown]);
 
-  const sendLink = () => {
-    // TODO: chamar resetPassword (src/services/auth/authService.ts) na integração com o Supabase.
-    setSent(true);
-    setCooldown(RESEND_SECONDS);
+  const sendLink = async () => {
+    setLoading(true);
+    setError(undefined);
+    try {
+      await resetPassword(email);
+      setSent(true);
+      setCooldown(RESEND_SECONDS);
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const submit = () => {
@@ -127,7 +137,7 @@ export default function RecuperarSenhaScreen() {
             textContentType="emailAddress"
             error={error}
           />
-          <AuthButton label="Enviar link" onPress={submit} />
+          <AuthButton label="Enviar link" onPress={submit} loading={loading} />
           <Text className="font-lexend text-xs leading-[18px] text-ink-soft">
             Se houver uma conta com esse e-mail, você receberá as instruções para criar uma nova senha.
           </Text>

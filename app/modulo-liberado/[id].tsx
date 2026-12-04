@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/logo";
 import { PrimaryButton } from "@/components/primary-button";
-import { modules } from "@/content";
 import { Mascot } from "@/features/auth/mascot";
 import {
   isModuleUnlocked,
@@ -13,6 +12,7 @@ import {
   UNLOCK_MIN_SCORE,
 } from "@/features/trail/unlock";
 import { useBackToTrail } from "@/hooks/use-back-to-trail";
+import { useContentStore } from "@/store/content-store";
 import { useProgressStore } from "@/store/progress-store";
 import { colors } from "@/theme/colors";
 
@@ -23,6 +23,7 @@ export default function ModuloLiberadoScreen() {
   const insets = useSafeAreaInsets();
   const goBack = useBackToTrail();
 
+  const modules = useContentStore((s) => s.modules);
   const displayName = useProgressStore((s) => s.displayName);
   const lessonScores = useProgressStore((s) => s.lessonScores);
 

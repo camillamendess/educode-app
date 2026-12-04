@@ -7,6 +7,8 @@ import { AuthButton, GoogleAccess } from "@/features/auth/buttons";
 import { Checkbox } from "@/features/auth/checkbox";
 import { AuthScreen } from "@/features/auth/screen";
 import { TextField } from "@/features/auth/text-field";
+import { getAuthErrorMessage, signUp } from "@/services/auth/authService";
+import { useProgressStore } from "@/store/progress-store";
 
 const sparkles = require("@/../assets/images/auth/badge-sparkles.svg");
 const cardShadow = { boxShadow: "0px 6px 24px 0px rgba(1,17,74,0.08)" } as const;
@@ -18,8 +20,11 @@ export default function CadastroScreen() {
   const [error, setError] = useState<string>();
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const switchUser = useProgressStore((s) => s.switchUser);
+  const syncFromProfile = useProgressStore((s) => s.syncFromProfile);
 
-  const submit = () => {
+  const submit = async () => {
     if (!name.trim() || !email.includes("@")) {
       setError("Preencha seu nome e um e-mail válido.");
       return;
@@ -35,8 +40,24 @@ export default function CadastroScreen() {
       return;
     }
     setTermsError(false);
-    // TODO: criar a conta com o Supabase quando src/lib/supabase.ts estiver pronto.
-    router.replace("/");
+    setLoading(true);
+    try {
+      const { user: createdUser } = await signUp(
+        name,
+        email,
+        password,
+        acceptedTerms,
+      );
+      if (createdUser) {
+        await switchUser(createdUser.id);
+        syncFromProfile({ id: createdUser.id, display_name: name.trim() });
+      }
+      router.replace("/");
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -115,7 +136,7 @@ export default function CadastroScreen() {
             </Text>
           )}
         </View>
-        <AuthButton label="Criar minha conta" onPress={submit} />
+        <AuthButton label="Criar minha conta" onPress={submit} loading={loading} />
         <GoogleAccess onPress={() => Alert.alert("Em breve", "Cadastro com Google ainda não está disponível.")} />
       </View>
 
