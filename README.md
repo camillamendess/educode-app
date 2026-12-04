@@ -1,169 +1,487 @@
-# Jogo Educativo de Lógica de Programação
+# EduCode — Jogo Educativo de Lógica de Programação
 
-Aplicativo móvel gamificado para ensinar lógica de programação a iniciantes, usando microlearning: lições curtas, exercícios práticos com feedback imediato, XP, níveis e ofensiva diária.
+O **EduCode** é um aplicativo educacional gamificado desenvolvido para auxiliar iniciantes no aprendizado de lógica de programação. A proposta utiliza microlearning, com lições curtas, exercícios interativos e feedback imediato, combinados a elementos de gamificação para estimular a continuidade dos estudos.
 
-Projeto acadêmico.
+O conteúdo inicial aborda fundamentos de JavaScript, incluindo comandos, variáveis, tipos de dados e operadores.
 
 ## Sumário
 
-- [Problema](#problema)
-- [Funcionalidades do MVP](#funcionalidades-do-mvp)
-- [Stack](#stack)
-- [Como rodar o projeto](#como-rodar-o-projeto)
-- [Estrutura de pastas](#estrutura-de-pastas)
-- [Ideia central: exercícios guiados por dados](#ideia-central-exercícios-guiados-por-dados)
-- [Backend (Supabase)](#backend-supabase)
-- [Convenções](#convenções)
+- [EduCode — Jogo Educativo de Lógica de Programação](#educode--jogo-educativo-de-lógica-de-programação)
+  - [Sumário](#sumário)
+  - [Objetivos](#objetivos)
+  - [Funcionalidades](#funcionalidades)
+    - [Conteúdo educacional](#conteúdo-educacional)
+  - [Tecnologias](#tecnologias)
+  - [Arquitetura](#arquitetura)
+    - [Estrutura do projeto](#estrutura-do-projeto)
+    - [Responsabilidade dos diretórios](#responsabilidade-dos-diretórios)
+  - [Fluxo de funcionamento](#fluxo-de-funcionamento)
+  - [Sistema de exercícios](#sistema-de-exercícios)
+    - [Múltipla escolha (`multiple_choice`)](#múltipla-escolha-multiple_choice)
+    - [Preenchimento de lacunas (`fill_blank`)](#preenchimento-de-lacunas-fill_blank)
+    - [Ordenação de blocos (`drag_blocks`)](#ordenação-de-blocos-drag_blocks)
+    - [Correção das respostas](#correção-das-respostas)
+  - [Sistema de gamificação](#sistema-de-gamificação)
+    - [Pontuação XP](#pontuação-xp)
+    - [Níveis](#níveis)
+    - [Ofensiva diária](#ofensiva-diária)
+    - [Desbloqueio de módulos](#desbloqueio-de-módulos)
+  - [Persistência e autenticação](#persistência-e-autenticação)
+    - [Persistência local](#persistência-local)
+    - [Supabase](#supabase)
+  - [Instalação](#instalação)
+    - [Pré-requisitos](#pré-requisitos)
+    - [Clonar o repositório](#clonar-o-repositório)
+  - [Configuração das variáveis de ambiente](#configuração-das-variáveis-de-ambiente)
+  - [Execução](#execução)
+    - [Iniciar o servidor de desenvolvimento](#iniciar-o-servidor-de-desenvolvimento)
+    - [Executar na web](#executar-na-web)
+    - [Executar no Android](#executar-no-android)
+    - [Executar no iOS](#executar-no-ios)
+  - [Scripts disponíveis](#scripts-disponíveis)
+  - [Desenvolvimento e contribuição](#desenvolvimento-e-contribuição)
+    - [Convenção de branches](#convenção-de-branches)
+    - [Convenção de commits](#convenção-de-commits)
+  - [Estado atual do projeto](#estado-atual-do-projeto)
 
-## Problema
+---
 
-O primeiro contato com lógica de programação costuma ter altas taxas de reprovação e evasão, porque as aulas tradicionais são abstratas. O app transforma o conteúdo em lições diárias de poucos minutos, com mecânicas de jogo que incentivam a constância.
+## Objetivos
 
-## Funcionalidades do MVP
+O EduCode busca tornar o primeiro contato com a programação mais acessível por meio de uma experiência de aprendizagem progressiva.
 
-| Funcionalidade                                                                  | Prioridade |
-| ------------------------------------------------------------------------------- | ---------- |
-| Cadastro, login e edição de perfil                                              | MUST       |
-| Trilha de módulos com bloqueio e desbloqueio                                    | MUST       |
-| Exercícios: múltipla escolha, preenchimento de lacuna e drag-and-drop de blocos | MUST       |
-| Feedback imediato com explicação após cada resposta                             | MUST       |
-| XP, níveis e ofensiva (streak)                                                  | MUST       |
+Seus objetivos são:
 
-Linguagem ensinada: JavaScript (`const`, `let`, `console.log`).
+- Apresentar conceitos fundamentais de lógica de programação.
+- Dividir o conteúdo em lições curtas e sequenciais.
+- Incentivar a aprendizagem prática por meio de exercícios.
+- Oferecer feedback imediato sobre as respostas.
+- Acompanhar o desempenho e a evolução do estudante.
+- Estimular a regularidade dos estudos por meio da gamificação.
 
-Módulos do MVP (9 lições, 45 exercícios):
+## Funcionalidades
 
-1. **Primeiros passos:** Olá, mundo! · Seu primeiro código · Comentários e organização · Lendo código
-2. **Variáveis e tipos de dados:** O que são variáveis? · Tipos de dados · const ou let? · Operadores básicos · Juntando textos
+| Funcionalidade | Descrição |
+|---|---|
+| Trilha de aprendizagem | Organização dos módulos e lições em sequência progressiva. |
+| Exercícios interativos | Questões de múltipla escolha, preenchimento de lacunas e ordenação de blocos de código. |
+| Feedback imediato | Apresentação do resultado e explicação após a confirmação da resposta. |
+| Sistema de XP | Pontuação concedida conforme o tipo de exercício e o histórico de acertos. |
+| Níveis | Progressão baseada na quantidade de XP acumulada. |
+| Ofensiva diária | Contabilização de dias consecutivos com lições concluídas. |
+| Desbloqueio de módulos | Liberação progressiva de conteúdo conforme o desempenho. |
+| Revisão de respostas | Consulta às respostas enviadas e às respostas corretas. |
+| Perfil | Visualização das informações e do progresso do estudante. |
 
-Fora do escopo do MVP: ranking, painel administrativo, multiplayer, compras no app e execução de código real.
+### Conteúdo educacional
 
-### Regras de gamificação
+O MVP possui dois módulos, com nove lições e 45 exercícios.
 
-| Regra                | Valor                                                                    |
-| -------------------- | ------------------------------------------------------------------------ |
-| XP no primeiro acerto | múltipla escolha 10, lacuna 15, drag-and-drop 20                        |
-| XP de reforço        | 2 por exercício já acertado antes                                        |
-| Níveis               | cada nível exige 100 XP a mais: Nível 2 = 100, Nível 3 = 300, Nível 4 = 600 |
-| Desbloqueio          | próximo módulo libera com todas as lições feitas e média de 70% de acerto |
-| Lição                | 5 questões: reconhecer (ME) → completar (lacuna) → montar (D&D)          |
-| Ofensiva             | +1 por dia com lição concluída; zera se pular um dia                     |
+**Módulo 1 — Primeiros passos**
 
-## Stack
+- Olá, mundo!
+- Seu primeiro código
+- Comentários e organização
+- Lendo código
 
-| Camada            | Tecnologia                                                   |
-| ----------------- | ------------------------------------------------------------ |
-| App               | React Native + Expo (TypeScript)                             |
-| Navegação         | Expo Router (rotas baseadas em arquivos)                     |
-| Estilo            | NativeWind v4 (Tailwind CSS para React Native)               |
-| Estado global     | Zustand                                                      |
-| Dados do servidor | TanStack React Query                                         |
-| Gestos e animação | react-native-gesture-handler + react-native-reanimated       |
-| Backend           | Supabase (Auth, PostgreSQL, Row Level Security, funções RPC) |
+**Módulo 2 — Variáveis e tipos de dados**
 
-## Como rodar o projeto
+- O que são variáveis?
+- Tipos de dados
+- const ou let?
+- Operadores básicos
+- Juntando textos
 
-Pré-requisitos: Node.js LTS, Git, app Expo Go no celular (ou emulador Android/iOS).
+## Tecnologias
 
-```bash
-git clone https://github.com/SEU_USUARIO/logica-app.git
-cd logica-app
-npm install
-cp .env.example .env    # preencher com as chaves do Supabase
-npx expo start
-```
+| Tecnologia | Aplicação |
+|---|---|
+| React Native | Desenvolvimento da interface multiplataforma. |
+| Expo SDK 58 | Ambiente de desenvolvimento e execução do aplicativo. |
+| TypeScript | Tipagem estática e organização do código. |
+| Expo Router | Navegação baseada na estrutura de arquivos. |
+| NativeWind | Estilização com classes utilitárias. |
+| Zustand | Gerenciamento do estado global e do progresso. |
+| AsyncStorage | Persistência local do progresso. |
+| Supabase | Cliente de backend e serviços de autenticação em desenvolvimento. |
+| TanStack React Query | Infraestrutura de gerenciamento de dados assíncronos. |
+| React Native Gesture Handler | Manipulação de gestos. |
+| React Native Reanimated | Recursos de animação e interação. |
 
-Escaneie o QR code com o Expo Go (Android) ou com a câmera (iOS).
+## Arquitetura
 
-Variáveis de ambiente (`.env`):
+O projeto utiliza uma organização por responsabilidades, separando as telas, os componentes reutilizáveis, as funcionalidades, o conteúdo didático, os serviços e o gerenciamento de estado.
 
-```
-EXPO_PUBLIC_SUPABASE_URL=
-EXPO_PUBLIC_SUPABASE_ANON_KEY=
-```
+A pasta `app/` concentra as rotas e telas da aplicação. A pasta `src/` reúne a lógica de negócio e os componentes utilizados por essas telas.
 
-O arquivo `.env` não vai para o repositório. Apenas o `.env.example`, sem valores.
+### Estrutura do projeto
 
-## Estrutura de pastas
-
-```
-logica-app/
-├── app/                        # rotas (Expo Router)
+```text
+educode-app/
+│
+├── app/
 │   ├── (auth)/
-│   │   ├── login.tsx
 │   │   ├── cadastro.tsx
+│   │   ├── login.tsx
 │   │   └── recuperar-senha.tsx
+│   │
 │   ├── (tabs)/
 │   │   ├── _layout.tsx
-│   │   ├── index.tsx           # trilha
+│   │   ├── index.tsx
 │   │   └── perfil.tsx
-│   ├── licao/[id].tsx          # player de lição
-│   ├── resultado/[id].tsx      # resultado da lição
-│   └── _layout.tsx             # layout raiz, providers, import do global.css
+│   │
+│   ├── licao/
+│   │   └── [id].tsx
+│   │
+│   ├── resultado/
+│   │   └── [id].tsx
+│   │
+│   ├── modulo-liberado/
+│   │   └── [id].tsx
+│   │
+│   ├── revisao/
+│   │   └── [id].tsx
+│   │
+│   └── _layout.tsx
+│
 ├── src/
-│   ├── components/             # componentes genéricos (Logo, PrimaryButton, ProgressBar, CodeBlock)
-│   ├── content/                # conteúdo didático: tipos, modulo-1.ts, modulo-2.ts
+│   ├── components/
+│   ├── content/
+│   ├── contexts/
 │   ├── features/
-│   │   ├── exercises/          # MultipleChoice, FillBlank, DragBlocks + correção
-│   │   ├── trail/              # montagem da trilha e regras de desbloqueio
-│   │   └── gamification/       # XP, níveis e ofensiva
-│   ├── lib/supabase.ts         # cliente Supabase
+│   │   ├── auth/
+│   │   ├── exercises/
+│   │   ├── gamification/
+│   │   └── trail/
+│   │
 │   ├── hooks/
-│   ├── store/                  # progresso do aluno (Zustand + AsyncStorage)
-│   ├── theme/colors.ts         # cores para ícones (espelho do tailwind.config.js)
+│   ├── lib/
+│   ├── services/
+│   ├── store/
+│   ├── theme/
 │   └── types/
+│
+├── assets/
 ├── supabase/
-│   ├── migrations/             # schema do banco versionado
-│   └── seed.sql                # conteúdo inicial (módulos, lições, exercícios)
-├── global.css                  # diretivas do Tailwind
-├── tailwind.config.js          # tokens de design (cores, fontes, espaçamento)
 ├── .env.example
+├── app.json
+├── babel.config.js
+├── eslint.config.js
+├── global.css
+├── metro.config.js
+├── package.json
+├── tailwind.config.js
+├── tsconfig.json
 └── README.md
 ```
 
-Regra prática: `app/` só contém telas e navegação. Lógica e componentes ficam em `src/`.
+### Responsabilidade dos diretórios
 
-## Ideia central: exercícios guiados por dados
+**`app/` — Telas e navegação**
 
-Cada exercício é um registro no banco com um campo `type` e um `content` em JSON. O app lê o `type` e renderiza o componente correspondente. Para criar conteúdo novo basta inserir dados, sem publicar nova versão do app.
+Contém as rotas reconhecidas pelo Expo Router. Os arquivos `_layout.tsx` definem a estrutura de navegação, enquanto os demais arquivos representam as telas.
 
-```json
-{
-  "id": "ex-cond-03",
-  "type": "drag_blocks",
-  "prompt": "Monte o código que imprime 'maior' se x > 10",
-  "blocks": ["se (x > 10)", "imprima('maior')", "fim_se"],
-  "answer": [0, 1, 2],
-  "explanation": "O bloco 'se' avalia a condição antes de executar o que está dentro."
-}
+**`src/components/` — Componentes reutilizáveis**
+
+Contém elementos visuais compartilhados, como botões, logotipo, barra de progresso, barra de navegação e blocos de código.
+
+**`src/content/` — Conteúdo didático**
+
+Armazena os módulos, lições e exercícios. Os tipos definidos em `types.ts` padronizam a estrutura dos dados.
+
+**`src/features/` — Funcionalidades da aplicação**
+
+Organiza a implementação das funcionalidades por domínio:
+
+- `auth/`: componentes visuais relacionados à autenticação.
+- `exercises/`: apresentação, interação e correção dos exercícios.
+- `gamification/`: XP, níveis e ofensiva.
+- `trail/`: montagem da trilha e regras de desbloqueio.
+
+**`src/contexts/` — Contextos React**
+
+Contém o contexto de autenticação e o estado de carregamento do usuário.
+
+**`src/hooks/` — Hooks personalizados**
+
+Reúne comportamentos reutilizáveis, como o retorno à tela da trilha.
+
+**`src/lib/` — Configurações de bibliotecas**
+
+Centraliza a criação e configuração do cliente Supabase.
+
+**`src/services/` — Serviços**
+
+Agrupa operações de comunicação com serviços externos, como cadastro, login e recuperação de senha.
+
+**`src/store/` — Estado global**
+
+Contém o armazenamento do progresso do estudante, utilizando Zustand e persistência local.
+
+**`src/theme/` — Identidade visual**
+
+Centraliza as cores utilizadas pelos componentes.
+
+**`src/types/` — Tipos compartilhados**
+
+Define estruturas utilizadas por diferentes partes da aplicação.
+
+## Fluxo de funcionamento
+
+O fluxo principal de aprendizagem segue estas etapas:
+
+1. O estudante acessa a trilha de aprendizagem.
+2. A aplicação consulta o conteúdo disponível e o progresso armazenado.
+3. A trilha identifica os módulos e as lições liberadas.
+4. O estudante inicia uma lição.
+5. Os exercícios são apresentados sequencialmente.
+6. As respostas são verificadas localmente.
+7. O estudante recebe feedback com explicações.
+8. Ao finalizar a lição, o progresso é atualizado.
+9. A aplicação calcula a pontuação, o XP, o nível e a ofensiva.
+10. O resultado é apresentado e a trilha é atualizada.
+
+## Sistema de exercícios
+
+Os exercícios são estruturados por tipos, permitindo que o aplicativo identifique qual componente deve apresentar cada atividade.
+
+### Múltipla escolha (`multiple_choice`)
+
+O estudante seleciona uma alternativa entre as opções apresentadas. A ordem das alternativas é embaralhada na exibição.
+
+### Preenchimento de lacunas (`fill_blank`)
+
+O estudante completa trechos de código selecionando as peças disponíveis. As lacunas são representadas pelo marcador `___`.
+
+### Ordenação de blocos (`drag_blocks`)
+
+O estudante organiza blocos de código na sequência correta utilizando interação por arrastar e soltar. Também é possível reposicionar os blocos por toque.
+
+### Correção das respostas
+
+A lógica de correção está concentrada em `src/features/exercises/answer.ts`.
+
+Cada tipo de exercício possui uma estrutura de resposta própria. A aplicação verifica se a resposta está completa e, em seguida, compara o conteúdo enviado com a resposta esperada.
+
+A correção ocorre localmente, permitindo apresentar o feedback sem depender de uma requisição ao servidor.
+
+## Sistema de gamificação
+
+O sistema de gamificação utiliza três mecanismos principais: experiência, níveis e ofensiva diária.
+
+### Pontuação XP
+
+| Tipo de exercício | XP no primeiro acerto |
+|---|---:|
+| Múltipla escolha | 10 XP |
+| Preenchimento de lacunas | 15 XP |
+| Ordenação de blocos | 20 XP |
+| Reforço de exercício já acertado | 2 XP |
+
+O cálculo é realizado pela função `xpForCorrectAnswer`, localizada em `src/features/gamification/xp.ts`.
+
+### Níveis
+
+A progressão é calculada a partir do XP total acumulado.
+
+A quantidade de experiência necessária para alcançar o nível `n` segue a fórmula:
+
+```text
+XP = 50 × n × (n - 1)
 ```
 
-Tipos suportados: `multiple_choice`, `fill_blank`, `drag_blocks`.
+| Nível | XP acumulado necessário |
+|---|---:|
+| 1 | 0 |
+| 2 | 100 |
+| 3 | 300 |
+| 4 | 600 |
+| 5 | 1.000 |
 
-Fluxo de uma lição:
+A lógica está implementada em `src/features/gamification/level.ts`.
 
-1. O app carrega os exercícios da lição.
-2. Cada resposta é validada localmente, com feedback instantâneo (meta: até 1,5 s).
-3. Ao final, o app envia as respostas para a função `complete_lesson` no servidor.
-4. O servidor confirma o resultado, concede XP, atualiza a ofensiva e verifica desbloqueio de módulo.
+### Ofensiva diária
 
-## Backend (Supabase)
+A ofensiva contabiliza os dias consecutivos em que o estudante conclui pelo menos uma lição.
 
-### Tabelas principais
+- Concluir uma lição pela primeira vez inicia a ofensiva.
+- Concluir uma lição em um dia consecutivo incrementa a contagem.
+- Concluir outras lições no mesmo dia não incrementa novamente.
+- Pular um dia faz a ofensiva visível retornar a zero.
 
+A implementação está em `src/features/gamification/streak.ts`.
+
+### Desbloqueio de módulos
+
+O próximo módulo é liberado quando todas as lições do módulo anterior foram concluídas e a média dos melhores resultados por lição é igual ou superior a 70%.
+
+As regras estão implementadas em:
+
+- `src/features/trail/unlock.ts`
+- `src/features/trail/build-trail.ts`
+
+## Persistência e autenticação
+
+### Persistência local
+
+O progresso é gerenciado pelo Zustand e armazenado com AsyncStorage.
+
+O estado inclui:
+
+- Nome de exibição.
+- XP acumulado.
+- Ofensiva.
+- Data da última atividade.
+- Identificadores dos exercícios já acertados.
+- Melhor pontuação por lição.
+
+O resultado da última lição é mantido apenas durante a sessão para alimentar as telas de resultado e revisão.
+
+A implementação está em `src/store/progress-store.ts`.
+
+### Supabase
+
+O projeto possui um cliente Supabase configurado em `src/lib/supabase.ts`, além de serviços de autenticação em `src/services/auth/authService.ts`.
+
+Também existe um contexto de autenticação em `src/contexts/AuthContext.tsx`.
+
+**Importante:** a integração completa da autenticação com as telas ainda está em desenvolvimento. As telas de login e cadastro possuem validações locais e navegação provisória. O progresso atual não é sincronizado com o Supabase.
+
+## Instalação
+
+### Pré-requisitos
+
+- Node.js compatível com o Expo SDK utilizado.
+- npm.
+- Git.
+- Visual Studio Code ou editor equivalente.
+- Expo Go ou emulador compatível para testes em dispositivos móveis.
+
+### Clonar o repositório
+
+```bash
+git clone https://github.com/camillamendess/educode-app.git
 ```
-profiles             (id, display_name, xp_total, streak_count, last_activity_date)
-modules              (id, title, order)
-lessons              (id, module_id, order)
-exercises            (id, lesson_id, type, content jsonb)
-exercise_completions (user_id, exercise_id, completed_at)   PK (user_id, exercise_id)
-lesson_attempts      (id, user_id, lesson_id, score, created_at)
-xp_events            (id, user_id, exercise_id, amount, created_at)
+
+Acesse o diretório:
+
+```bash
+cd educode-app
 ```
 
-## Convenções
+Instale as dependências:
 
-- **Branches:** `main` (estável), `feat/nome-da-feature` para cada funcionalidade.
-- **Commits:** padrão Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`).
-- **Código:** TypeScript em todo o projeto. Componentes em snake-case, hooks começando com `use`.
-- **Estilo:** classes NativeWind. Cores e fontes sempre pelos tokens do `tailwind.config.js`, nunca valores soltos.
+```bash
+npm install
+```
+
+## Configuração das variáveis de ambiente
+
+Crie um arquivo `.env` na raiz do projeto.
+
+Configure as seguintes variáveis:
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=SUA_URL_SUPABASE
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=SUA_CHAVE_PUBLICAVEL
+```
+
+Os valores devem ser obtidos nas configurações do projeto Supabase.
+
+Não compartilhe o arquivo `.env` nem envie suas credenciais para o repositório.
+
+## Execução
+
+### Iniciar o servidor de desenvolvimento
+
+```bash
+npx expo start
+```
+
+### Executar na web
+
+```bash
+npm run web
+```
+
+Ou inicie o servidor com `npx expo start` e pressione `w` no terminal.
+
+### Executar no Android
+
+```bash
+npm run android
+```
+
+### Executar no iOS
+
+```bash
+npm run ios
+```
+
+Para testar em um dispositivo físico, utilize o Expo Go compatível com a versão do SDK do projeto.
+
+## Scripts disponíveis
+
+| Comando | Finalidade |
+|---|---|
+| `npm start` | Inicia o servidor Expo. |
+| `npm run web` | Executa a aplicação na web. |
+| `npm run android` | Inicia a aplicação no Android. |
+| `npm run ios` | Inicia a aplicação no iOS. |
+| `npm run lint` | Executa a análise estática com ESLint. |
+| `npm run reset-project` | Executa o script de reinicialização do projeto. |
+
+Comandos adicionais úteis:
+
+```bash
+npx tsc --noEmit
+npx expo-doctor
+npx expo start --clear
+```
+
+## Desenvolvimento e contribuição
+
+Para manter a organização do projeto, recomenda-se:
+
+- Criar uma branch específica para cada funcionalidade ou correção.
+- Manter as telas e rotas em `app/`.
+- Concentrar a lógica de negócio em `src/features/`.
+- Reutilizar componentes sempre que possível.
+- Manter os tipos compartilhados definidos em TypeScript.
+- Separar o conteúdo didático da lógica de apresentação.
+- Documentar funções e regras de negócio com comentários objetivos e JSDoc.
+
+### Convenção de branches
+
+```text
+main
+feat/nome-da-funcionalidade
+fix/nome-da-correcao
+docs/nome-da-documentacao
+```
+
+### Convenção de commits
+
+Utilizar Conventional Commits:
+
+```text
+feat: adiciona nova funcionalidade
+fix: corrige comportamento
+docs: atualiza documentação
+refactor: reorganiza implementação
+chore: atualiza dependências
+```
+
+## Estado atual do projeto
+
+O EduCode possui a estrutura principal de navegação, conteúdo didático, componentes de exercícios, correção local, trilha de aprendizagem e mecanismos de gamificação.
+
+A persistência do progresso está implementada localmente. A integração das telas de autenticação com o Supabase e a sincronização remota do progresso ainda são etapas de desenvolvimento.
+
+O projeto está estruturado para permitir a evolução dessas funcionalidades sem misturar a lógica de negócio com a apresentação das telas.
+
+---
+
+**Repositório:** https://github.com/camillamendess/educode-app
+
+**Projeto acadêmico — EduCode.**
